@@ -6,17 +6,6 @@ from math import radians, degrees, pi, sqrt, exp, floor, acos, asin, sin, cos
 from random import uniform
 from Particles import *
 import data_converter as dc
-import numpy as np
-import math
-from pubsub import pub
-from udpserver import UdpSocket
-from pyproj import Transformer
-# from source.ekf_module import AircraftKalmanFilter
-
-
-
-
-
 
 # =====================================================================================================
 #                                  Landing
@@ -1170,7 +1159,7 @@ class AircraftAutopilotControlDevice(ControlDevice):
             })
 
 
-    # ============================== functions ============================== 
+    # ============================== functions
 
     def activate(self):
         if not self.activated:
@@ -1264,7 +1253,6 @@ class AircraftAutopilotControlDevice(ControlDevice):
 
     def update_controlled_devices(self, dts):
         aircraft = self.machine
-        
         if not aircraft.wreck and not aircraft.flag_going_to_takeoff_position and not aircraft.flag_landed:
             if self.autopilot_speed >= 0:
                 a_range = 1
@@ -1347,8 +1335,6 @@ class AircraftAutopilotControlDevice(ControlDevice):
                 aircraft.set_pitch_level(-tp)
 
     def update(self, dts):
-        #print("update")
-
         if self.activated:
             if self.flag_user_control and self.machine.has_focus():
                 if self.control_mode == ControlDevice.CM_KEYBOARD:
@@ -1378,8 +1364,8 @@ class AircraftIAControlDevice(ControlDevice):
         ControlDevice.__init__(self, name, machine, inputs_mapping_file, "AircraftIAInputsMapping", control_mode, start_state)
         self.set_control_mode(control_mode)
 
-
         self.IA_commands_labels = ["IA_COM_IDLE", "IA_COM_LIFTOFF", "IA_COM_FIGHT", "IA_COM_RETURN_TO_BASE", "IA_COM_LANDING"]
+
         self.flag_IA_start_liftoff = True
         self.IA_liftoff_delay = 0
         self.IA_fire_missiles_delay = 10
@@ -1390,9 +1376,9 @@ class AircraftIAControlDevice(ControlDevice):
         self.IA_position_correction_heading = 0
         self.IA_flag_speed_correction = False
         self.IA_flag_go_to_target = False
-        self.IA_altitude_min = 200
+        self.IA_altitude_min = 500
         self.IA_altitude_max = 8000
-        self.IA_altitude_safe = 500
+        self.IA_altitude_safe = 1500
         self.IA_gun_distance_max = 1000
         self.IA_gun_angle = 10
         self.IA_cruising_altitude = 500
@@ -1405,51 +1391,6 @@ class AircraftIAControlDevice(ControlDevice):
         self.IA_flag_goto_landing_approach_point = False
         self.IA_flag_reached_landing_point = False
 
-        self.gps_latitude1 = None
-        self.gps_longitude1 = None
-        self.gps_altitude1 = None
-        self.linear_speed1 = None
-
-        self.gps_latitude2 = None
-        self.gps_longitude2 = None
-        self.gps_altitude2 = None
-        self.linear_speed2 = None
-
-        self.gps_latitude3 = None
-        self.gps_longitude3 = None
-        self.gps_altitude3 = None
-        self.linear_speed3 = None
-
-        self.gyro1 = None
-        self.gyro2 = None
-        self.gyro3 = None
-
-        self.heading1 = None
-        self.heading2 = None
-        self.heading3 = None
-
-        self.lidar_range1 = None
-        self.lidar_range2 = None
-        self.lidar_range3 = None
-
-        self.lidar_theta1 = None
-        self.lidar_theta2 = None
-        self.lidar_theta3 = None
-
-        pub.subscribe(self.data_handler1, 'sensor_data1')
-        pub.subscribe(self.data_handler2, 'sensor_data2')
-        pub.subscribe(self.data_handler3, 'sensor_data3')
-
-        self.target_y = 0
-        self.target_x = 0
-        self.target_z = 0
-
-
-
-        self.transformer = Transformer.from_crs("epsg:32630", "epsg:4326")
-
-        self.server = UdpSocket()
-        
         self.commands.update({
                 "ACTIVATE_USER_CONTROL": self.activate_user_control
             })
@@ -1457,9 +1398,6 @@ class AircraftIAControlDevice(ControlDevice):
     # ==================================== functions
 
     def activate(self):
-        print("activate running")
-
-
         if not self.activated:
             ControlDevice.activate(self)
             aircraft = self.machine
@@ -1492,7 +1430,6 @@ class AircraftIAControlDevice(ControlDevice):
                     ap_ctrl.set_autopilot_altitude(aircraft.get_altitude())
 
     def deactivate(self):
-        print("deactivate")
         if self.activated:
             ControlDevice.deactivate(self)
             aircraft = self.machine
@@ -1524,8 +1461,6 @@ class AircraftIAControlDevice(ControlDevice):
         return landing_target.get_position(d)
 
     def calculate_landing_approach_factor(self, landing_target: LandingTarget, landing_projection: hg.Vec3):
-        print("calculate_landing_approach_factor running")
-
         o = landing_target.get_landing_position()
         v = landing_projection - o
         vh = hg.Vec2(v.x, v.z)
@@ -1536,7 +1471,6 @@ class AircraftIAControlDevice(ControlDevice):
         return dist / landing_target.horizontal_amplitude
 
     def calculate_landing_target_point(self, aircraft, landing_target, landing_proj):
-        print("landing target point running")
         fit_distance = aircraft.get_linear_speed() * 0.5 * 3.6
         o = landing_target.get_landing_position()
         o = hg.Vec2(o.x, o.z)
@@ -1552,8 +1486,6 @@ class AircraftIAControlDevice(ControlDevice):
             return landing_proj
 
     def update_controlled_device(self, dts):
-        #print("update controlled device running")
-
         aircraft = self.machine
         if not aircraft.wreck and not aircraft.flag_going_to_takeoff_position:
             if self.IA_command == AircraftIAControlDevice.IA_COM_IDLE:
@@ -1566,7 +1498,6 @@ class AircraftIAControlDevice(ControlDevice):
                 self.update_IA_landing(aircraft, dts)
 
     def update_IA_liftoff(self, aircraft, dts):
-        # print("liftoff running")
         self.IA_flag_landing_target_found = False
         aircraft.set_flaps_level(1)
         if self.flag_IA_start_liftoff:
@@ -1600,7 +1531,6 @@ class AircraftIAControlDevice(ControlDevice):
                                 self.IA_command = AircraftIAControlDevice.IA_COM_FIGHT
 
     def update_IA_idle(self, aircraft):
-        print("idle running")
         autopilot = aircraft.devices["AutopilotControlDevice"]
         if autopilot is not None:
             autopilot.set_autopilot_speed(400 / 3.6)
@@ -1632,7 +1562,6 @@ class AircraftIAControlDevice(ControlDevice):
         return distances[0]["landing_target"]
 
     def update_IA_landing(self, aircraft, dts):
-        print("landing running")
         if "AutopilotControlDevice" in aircraft.devices and aircraft.devices["AutopilotControlDevice"] is not None:
             autopilot = aircraft.devices["AutopilotControlDevice"]
             if not self.IA_flag_landing_target_found:
@@ -1714,23 +1643,12 @@ class AircraftIAControlDevice(ControlDevice):
                                         self.IA_command = AircraftIAControlDevice.IA_COM_LIFTOFF
 
     def update_IA_fight(self, aircraft, dts):
-        
-        td = aircraft.get_device("TargettingDevice")
         autopilot = aircraft.devices["AutopilotControlDevice"]
-        self.calculate_lidar_measurement(aircraft, dts)
-
-        self.sensor_aircraft1(aircraft, dts)
-        self.sensor_aircraft2(aircraft, dts)
-        self.sensor_aircraft3(aircraft, dts)
-
-
-        
         if autopilot is not None:
             if "Gear" in aircraft.devices and aircraft.devices["Gear"] is not None:
                 gear = aircraft.devices["Gear"]
                 if gear.activated:
                     gear.deactivate()
-                    print("Gear deactivated")
             autopilot.set_autopilot_speed(-1)
             speed = aircraft.get_linear_speed() * 3.6  # convert to km/h
             aircraft.set_brake_level(0)
@@ -1742,139 +1660,104 @@ class AircraftIAControlDevice(ControlDevice):
                     aircraft.activate_post_combustion()
                     autopilot.set_autopilot_altitude(aircraft.get_altitude())
                     autopilot.set_autopilot_heading(aircraft.heading)
-                    #print("Speed correction activated")
             else:
                 self.IA_flag_speed_correction = False
                 aircraft.set_flaps_level(0)
                 alt = aircraft.get_altitude()
+                td = aircraft.get_device("TargettingDevice")
                 if td.target_id > 0:
                     if self.IA_flag_position_correction:
                         if aircraft.playfield_distance < aircraft.playfield_safe_distance / 2:
                             self.IA_flag_position_correction = False
-                            #print("Position correction deactivated")
 
                     elif self.IA_flag_altitude_correction:
                         self.IA_flag_go_to_target = False
                         autopilot.set_autopilot_altitude(self.IA_altitude_safe)
                         if self.IA_altitude_safe - 100 < alt < self.IA_altitude_safe + 100:
                             self.IA_flag_altitude_correction = False
-                            print("Altitude correction deactivated")
+
                     else:
-                        ally_pos = aircraft.parent_node.GetTransform().GetPos()
+                        target_distance = hg.Len(td.targets[td.target_id - 1].get_parent_node().GetTransform().GetPos() - aircraft.parent_node.GetTransform().GetPos())
+                        autopilot.set_autopilot_heading(td.target_heading)
+                        if target_distance < self.IA_target_distance_fight:
+                            self.IA_flag_go_to_target = False
+                            autopilot.set_autopilot_altitude(td.target_altitude)
+                        else:
+                            if not self.IA_flag_go_to_target:
+                                self.IA_flag_go_to_target = True
+                                aircraft.set_thrust_level(1)
+                                aircraft.activate_post_combustion()
+                            autopilot.set_autopilot_altitude((td.target_altitude - alt) / 10 + alt)
+                        if aircraft.playfield_distance > aircraft.playfield_safe_distance:
+                            v = aircraft.parent_node.GetTransform().GetPos() * -1
+                            self.IA_position_correction_heading = aircraft.calculate_heading(hg.Normalize(v * hg.Vec3(1, 0, 1)))
+                            autopilot.set_autopilot_heading(self.IA_position_correction_heading)
+                            self.IA_flag_position_correction = True
 
-                        target_pos = td.targets[td.target_id - 1].get_parent_node().GetTransform().GetPos()
+                        if alt < self.IA_altitude_min or alt > self.IA_altitude_max:
+                            self.IA_flag_altitude_correction = True
 
-                        # Calculate the vector between 2 points
-                        vector_x = target_pos.x - ally_pos.x
-                        vector_z = target_pos.z - ally_pos.z
+                    md = aircraft.get_device("MissilesDevice")
 
-                        vector_norm = np.sqrt(vector_x ** 2 + vector_z ** 2)
+                    if td.target_locked:
+                        if md is not None:
+                            if self.IA_fire_missile_cptr <= 0:
+                                md.fire_missile()
+                                self.IA_fire_missile_cptr = self.IA_fire_missiles_delay
+                            else:
+                                self.IA_fire_missile_cptr -= dts
 
-                        unit_vector_x = vector_x / vector_norm
-                        unit_vector_z = vector_z / vector_norm
+                    if td.target_angle < self.IA_gun_angle and td.target_distance < self.IA_gun_distance_max:
+                        n = aircraft.get_machinegun_count()
+                        for i in range(n):
+                            mgd = aircraft.get_device("MachineGunDevice_%02d" % i)
+                            if mgd is not None and not mgd.is_activated():
+                                mgd.activate()
+                    else:
+                        n = aircraft.get_machinegun_count()
+                        for i in range(n):
+                            mgd = aircraft.get_device("MachineGunDevice_%02d" % i)
+                            if mgd is not None and mgd.is_activated():
+                                mgd.deactivate()
 
-                        # Calculate the heading
+                    flag_missiles_ok = False
+                    if md is not None:
+                        for missile in md.missiles:
+                            if missile is not None:
+                                flag_missiles_ok = True
+                    else:
+                        flag_missiles_ok = True
 
-                        heading_radians = np.arctan2(unit_vector_x, unit_vector_z)
-                        heading_degrees = np.degrees(heading_radians)
+                    if not flag_missiles_ok or aircraft.get_num_bullets() == 200 or aircraft.health_level < 0.33:
+                        self.IA_flag_landing_target_found = False
+                        self.IA_command = AircraftIAControlDevice.IA_COM_LANDING
+                        return
 
-                        # print("x:", estimated_vector.x, "y:", estimated_vector.y, "z:", estimated_vector.z)
+                else:
+                    self.IA_flag_go_to_target = False
+                    n = aircraft.get_machinegun_count()
+                    for i in range(n):
+                        mgd = aircraft.get_device("MachineGunDevice_%02d" % i)
+                        if mgd is not None and mgd.is_activated():
+                            mgd.deactivate()
+                    self.IA_flag_landing_target_found = False
+                    self.IA_command = AircraftIAControlDevice.IA_COM_LANDING
+                    # self.set_autopilot_altitude(self.IA_cruising_altitude)
+                    # self.set_autopilot_heading(0)
+                # self.stop_machine_gun()
 
-                        diff_x = target_pos.x - ally_pos.x
-                        diff_y = target_pos.y - ally_pos.y
-                        diff_z = target_pos.z - ally_pos.z
-
-                        distance = math.sqrt(diff_x**2 + diff_y**2 + diff_z**2)
-
-                        if aircraft.id == 6:  
-                            ally_pos = aircraft.parent_node.GetTransform().GetPos()
-                            target_pos = td.targets[td.target_id - 1].get_parent_node().GetTransform().GetPos()
-                            left_target_pos = hg.Vec3(target_pos.x +500 , target_pos.y, target_pos.z)  
-                            vector_x = left_target_pos.x - ally_pos.x
-                            vector_z = left_target_pos.z - ally_pos.z
-                            heading_radians = np.arctan2(vector_x, vector_z)
-                            heading_degrees = np.degrees(heading_radians)
-
-                            if heading_degrees < 0:
-                                heading_degrees += 360
-                            elif heading_degrees >= 360:
-                                heading_degrees -= 360
-
-                            if distance < 2000:
-                                autopilot.set_autopilot_altitude(td.target_altitude)
-                                autopilot.set_autopilot_heading(heading_degrees)
-                                autopilot.set_autopilot_speed(250)
-                            elif distance > 2000:
-                                autopilot.set_autopilot_speed(500)
-                                autopilot.set_autopilot_heading(heading_degrees)
-                                autopilot.set_autopilot_altitude(td.target_altitude)
-                                #print(td.target_altitude)
-
-                        elif aircraft.id == 7:  
-                            ally_pos = aircraft.parent_node.GetTransform().GetPos()
-                            target_pos = td.targets[td.target_id - 1].get_parent_node().GetTransform().GetPos()
-                            right_target_pos = hg.Vec3(target_pos.x , target_pos.y, target_pos.z)  
-                            vector_z = right_target_pos.z - ally_pos.z
-                            heading_radians = np.arctan2(vector_x, vector_z)
-                            heading_degrees = np.degrees(heading_radians)
-
-                            if heading_degrees < 0:
-                                heading_degrees += 360
-                            elif heading_degrees >= 360:
-                                heading_degrees -= 360
-
-                            if distance < 2000:
-                                autopilot.set_autopilot_altitude(td.target_altitude)
-                                autopilot.set_autopilot_heading(heading_degrees)
-                                autopilot.set_autopilot_speed(250)
-                            elif distance > 2000:
-                                autopilot.set_autopilot_speed(500)
-                                autopilot.set_autopilot_heading(heading_degrees)
-                                autopilot.set_autopilot_altitude(td.target_altitude)
-                                #print(td.target_altitude)
-
-                        elif aircraft.id == 8:  
-                            ally_pos = aircraft.parent_node.GetTransform().GetPos()
-                            target_pos = td.targets[td.target_id - 1].get_parent_node().GetTransform().GetPos()
-                            back_target_pos = hg.Vec3(target_pos.x-500 , target_pos.y, target_pos.z)  
-                            vector_x = back_target_pos.x - ally_pos.x
-                            vector_z = back_target_pos.z - ally_pos.z
-                            heading_radians = np.arctan2(vector_x, vector_z)
-                            heading_degrees = np.degrees(heading_radians)
-
-                            if heading_degrees < 0:
-                                heading_degrees += 360
-                            elif heading_degrees >= 360:
-                                heading_degrees -= 360
-
-                            if distance < 2000:
-                                autopilot.set_autopilot_altitude(td.target_altitude)
-                                autopilot.set_autopilot_heading(heading_degrees)
-                                autopilot.set_autopilot_speed(250)
-                            elif distance > 2000:
-                                autopilot.set_autopilot_speed(500)
-                                autopilot.set_autopilot_heading(heading_degrees)
-                                autopilot.set_autopilot_altitude(td.target_altitude)
-                                #print(td.target_altitude)
-                                
-                        # aircraft.set_thrust_level(0.5)
-                        # aircraft.activate_post_combustion()
-
-                        if not self.IA_flag_go_to_target:
-                            self.IA_flag_go_to_target = True
-                        autopilot.set_autopilot_altitude((td.target_altitude - alt) / 10 + alt)
-
-                    if aircraft.playfield_distance > aircraft.playfield_safe_distance:
-                        v = aircraft.parent_node.GetTransform().GetPos() * -1
-                        self.IA_position_correction_heading = aircraft.calculate_heading(hg.Normalize(v * hg.Vec3(1, 0, 1)))
-                        autopilot.set_autopilot_heading(self.IA_position_correction_heading)
-                        self.IA_flag_position_correction = True
-
-                    if alt < self.IA_altitude_min or alt > self.IA_altitude_max:
-                        self.IA_flag_altitude_correction = True
+                if not self.IA_flag_go_to_target:
+                    if aircraft.pitch_attitude > 15:
+                        aircraft.set_thrust_level(1)
+                        aircraft.activate_post_combustion()
+                    elif -15 < aircraft.pitch_attitude < 15:
+                        aircraft.deactivate_post_combustion()
+                        aircraft.set_thrust_level(1)
+                    else:
+                        aircraft.deactivate_post_combustion()
+                        aircraft.set_thrust_level(0.5)
 
     def controlled_device_hitted(self):
-        print("controlled device running")
         aircraft = self.machine
         td = aircraft.get_device("TargettingDevice")
         offenders = []
@@ -1888,198 +1771,6 @@ class AircraftIAControlDevice(ControlDevice):
             if len(offenders) > 1:
                 offenders.sort(key=lambda p: p[1])
             td.set_target_id(offenders[0][0])
-
-    def calculate_lidar_measurement(self, aircraft, dts):
-
-        td = aircraft.get_device("TargettingDevice")
-
-        ally_pos = aircraft.parent_node.GetTransform().GetPos()
-        target_pos = td.targets[td.target_id - 1].get_parent_node().GetTransform().GetPos()
-
-        diff_x = target_pos.x - ally_pos.x
-        diff_y = target_pos.y - ally_pos.y
-        diff_z = target_pos.z - ally_pos.z
-
-        range = math.sqrt(diff_x**2 + diff_y**2 + diff_z**2)
-
-        vector_x = target_pos.x - ally_pos.x
-        vector_z = target_pos.z - ally_pos.z
-
-        vector_norm = np.sqrt(vector_x ** 2 + vector_z ** 2)
-
-        unit_vector_x = vector_x / vector_norm
-        unit_vector_z = vector_z / vector_norm
-
-        heading_radians = np.arctan2(unit_vector_x, unit_vector_z)
-        theta = np.degrees(heading_radians)
-
-        return range,theta
-
-    def calculate_gyro(self,aircraft, dts):
-
-        rotation = aircraft.parent_node.GetTransform().GetRot()
-
-        return rotation.x, rotation.y, rotation.z
-
-    def sensor_aircraft1(self, aircraft, dts):
-
-        if aircraft.id == 6:
-            self.gps_longitude1, self.gps_latitude1, self.gps_altitude1 = self.transformer.transform(aircraft.parent_node.GetTransform().GetPos().x,
-                                                                                           aircraft.parent_node.GetTransform().GetPos().z,
-                                                                                           aircraft.parent_node.GetTransform().GetPos().y)
-
-            self.linear_speed1 = aircraft.get_linear_speed() * 3.6
-
-            self.gyro1a = aircraft.parent_node.GetTransform().GetRot().x
-            self.gyro1b = aircraft.parent_node.GetTransform().GetRot().y
-            self.gyro1c = aircraft.parent_node.GetTransform().GetRot().z
-
-
-            self.heading1 = aircraft.get_heading()
-            self.lidar_range1, self.lidar_theta1 = self.calculate_lidar_measurement(aircraft,dts)
-
-            td = aircraft.get_device("TargettingDevice")
-            target_pos = td.targets[td.target_id - 1].get_parent_node().GetTransform().GetPos()
-
-            self.target_x = target_pos.x
-            self.target_y = target_pos.y
-            self.target_z = target_pos.z
-
-            pub.sendMessage('sensor_data1', message={'latitude1': self.gps_latitude1, 'longitude1': self.gps_longitude1, 'altitude1': self.gps_altitude1,
-                                                'linear_speed1': self.linear_speed1, 'heading1':self.heading1, 'lidar_theta1':self.lidar_theta1,
-                                                 'lidar_range1':self.lidar_range1, 'target_x':self.target_x,'target_y':self.target_y,'target_z':self.target_z,
-                                                 'gyro1a': self.gyro1a, 'gyro1b': self.gyro1b, 'gyro1c': self.gyro1c
-                                                  })
-        else:
-            pass
-        
-    def sensor_aircraft2(self, aircraft, dts):
-
-        if aircraft.id == 7:
-            self.gps_longitude2, self.gps_latitude2, self.gps_altitude2 = self.transformer.transform(aircraft.parent_node.GetTransform().GetPos().x,
-                                                                                           aircraft.parent_node.GetTransform().GetPos().z,
-                                                                                           aircraft.parent_node.GetTransform().GetPos().y)
-
-            self.linear_speed2 = aircraft.get_linear_speed() * 3.6
-
-            self.gyro2 = aircraft.parent_node.GetTransform().GetRot().z
-
-            self.heading2 = aircraft.get_heading()
-            self.lidar_range2, self.lidar_theta2 = self.calculate_lidar_measurement(aircraft,dts)
-
-
-            pub.sendMessage('sensor_data2', message={'latitude2': self.gps_latitude2, 'longitude2': self.gps_longitude2, 'altitude2': self.gps_altitude2,
-                                                'linear_speed2': self.linear_speed2, 'gyro2' : self.gyro2, 'heading2':self.heading2, 'lidar_theta2':self.lidar_theta2,
-                                                 'lidar_range2':self.lidar_range2 })
-        else:
-            pass
-        
-    def sensor_aircraft3(self, aircraft, dts):
-
-        if aircraft.id == 8:
-            self.gps_longitude3, self.gps_latitude3, self.gps_altitude3 = self.transformer.transform(aircraft.parent_node.GetTransform().GetPos().x,
-                                                                                           aircraft.parent_node.GetTransform().GetPos().z,
-                                                                                           aircraft.parent_node.GetTransform().GetPos().y)
-
-            self.linear_speed3 = aircraft.get_linear_speed() * 3.6
-
-            self.gyro3 = aircraft.parent_node.GetTransform().GetRot().z
-
-            self.heading3 = aircraft.get_heading()
-            self.lidar_range3, self.lidar_theta3 = self.calculate_lidar_measurement(aircraft,dts)
-
-
-            pub.sendMessage('sensor_data3', message={'latitude3': self.gps_latitude3, 'longitude3': self.gps_longitude3, 'altitude3': self.gps_altitude3,
-                                                'linear_speed3': self.linear_speed3, 'gyro3' : self.gyro3, 'heading3':self.heading3, 'lidar_theta3':self.lidar_theta3,
-                                                 'lidar_range3':self.lidar_range3 })
-        else:
-            pass
-
-    def data_handler1(self, message):
-            self.latitude1 = message['latitude1']
-            self.longitude1 = message['longitude1']
-            self.altitude1 = message['altitude1']
-            self.linear_speed1 = message['linear_speed1']
-            self.gyro1a = message['gyro1a']
-            self.gyro1b = message['gyro1b']
-            self.gyro1c = message['gyro1c']
-            self.heading1 = message['heading1']
-            self.lidar_range1 = message['lidar_range1']
-            self.lidar_theta1 = message['lidar_theta1']
-            self.target_x = message['target_x']
-            self.target_y = message['target_y']
-            self.target_z = message['target_z']
-            # self.target_speed = message['target_speed']
-
-            json_data = {
-                'latitude1': self.latitude1,
-                'longitude1': self.longitude1,
-                'altitude1': self.altitude1,
-                'linear_speed1':self.linear_speed1,
-                'gyro1':self.gyro1a,
-                'heading1':self.heading1,
-                'lidar_range1':self.lidar_range1,
-                'lidar_theta1':self.lidar_theta1,
-                'target_x':self.target_x,
-                'target_y':self.target_y,
-                'target_z':self.target_z,
-                # 'target_speed':self.target_speed
-            }
-
-            data1 = json.dumps(json_data).encode('utf-8')
-            self.server.send_to_port1(data1)
-            measurements  = [self.latitude1,self.longitude1,self.altitude1,self.gyro1a,self.gyro1b,self.gyro1c]
-            # filtered_state = self.kalman_filter_instance.extended_kalman_filter(data)
-
-
-    def data_handler2(self, message):
-            self.latitude2 = message['latitude2']
-            self.longitude2 = message['longitude2']
-            self.altitude2 = message['altitude2']
-            self.linear_speed2 = message['linear_speed2']
-            self.gyro2 = message['gyro2']
-            self.heading2 = message['heading2']
-            self.lidar_range2 = message['lidar_range2']
-            self.lidar_theta2 = message['lidar_theta2']
-
-            json_data = {
-                'latitude2': self.latitude2,
-                'longitude2': self.longitude2,
-                'altitude2': self.altitude2,
-                'linear_speed2':self.linear_speed2,
-                'gyro2':self.gyro2,
-                'heading2':self.heading2,
-                'lidar_range2':self.lidar_range2,
-                'lidar_theta2':self.lidar_theta2
-            }
-
-            data2 = json.dumps(json_data).encode('utf-8')
-            self.server.send_to_port2(data2)
-
-    def data_handler3(self, message):
-            self.latitude3 = message['latitude3']
-            self.longitude3 = message['longitude3']
-            self.altitude3 = message['altitude3']
-            self.linear_speed3 = message['linear_speed3']
-            self.gyro3 = message['gyro3']
-            self.heading3 = message['heading3']
-            self.lidar_range3 = message['lidar_range3']
-            self.lidar_theta3 = message['lidar_theta3']
-
-            json_data = {
-                'latitude3': self.latitude3,
-                'longitude3': self.longitude3,
-                'altitude3': self.altitude3,
-                'linear_speed3':self.linear_speed3,
-                'gyro3':self.gyro3,
-                'heading3':self.heading3,
-                'lidar_range3':self.lidar_range3,
-                'lidar_theta3':self.lidar_theta3
-            }
-
-            data3 = json.dumps(json_data).encode('utf-8')
-            self.server.send_to_port3(data3)
-
 
     # =============================== Keyboard commands ====================================
 
@@ -2118,7 +1809,6 @@ class AircraftIAControlDevice(ControlDevice):
         im = self.inputs_mapping["AircraftIAInputsMapping"]["Mouse"]
 
     def update(self, dts):
-        
         if self.activated:
             if self.flag_user_control and self.machine.has_focus():
                 if self.control_mode == ControlDevice.CM_KEYBOARD:
@@ -2129,7 +1819,3 @@ class AircraftIAControlDevice(ControlDevice):
                     self.update_cm_mouse(dts)
 
             self.update_controlled_device(dts)
-
-
-        return False
-    

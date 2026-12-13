@@ -1,0 +1,6 @@
+{
+  "own":  {"position_sigma_m": 1.0, "position_bias_sigma_m": 3.0, "bias_time_constant_s": 600, "attitude_sigma_deg": 0.1},
+  "ir":   {"angle_sigma_mrad": 0.5, "range_m": 20000, "rate_hz": 20, "fov_half_angle_deg": 60},
+  "eo":   {"angle_sigma_mrad": 0.3, "range_m": 10000, "rate_hz": 20, "fov_half_angle_deg": 60},
+  "lrf":  {"range_sigma_m": 5.0, "range_m": 8000, "rate_hz": 1, "fov_half_angle_deg": 60}
+}

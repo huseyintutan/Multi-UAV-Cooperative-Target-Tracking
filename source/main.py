@@ -6,7 +6,12 @@ import data_converter as dc
 import states
 from Particles import *
 import network_server as netws
+import scenario
+import telemetry
+import pursuit
 import time
+import ctypes
+import os
 import sys
 from os import path, getcwd
 import json
@@ -16,6 +21,7 @@ import harfang.bin
 # --------------- Inline arguments handler
 
 main_name = sys.argv.pop(0)
+use_range = True
 
 for i in range(len(sys.argv)):
     cmd = sys.argv[i]
@@ -27,6 +33,22 @@ for i in range(len(sys.argv)):
         except:
             print("ERROR !!! Bad port format - network port must be a valid number !!!")
         i += 1
+    elif cmd == "autostart":
+        Main.flag_autostart = True
+    elif cmd == "follow":  # the MIUS steer by the estimate
+        pursuit.follow_estimate = True
+    elif cmd == "split":  # all four aircraft on the screen
+        Main.flag_split = True
+    elif cmd == "passive":  # no rangefinder
+        use_range = False
+    elif cmd == "scenario":
+        Main.scenario = scenario.load(sys.argv[i + 1])
+        Main.flag_repeatable = True
+    elif cmd == "headless":  # headless FILE SECONDS, needs a scenario
+        Main.headless = True
+        record_file, record_seconds = sys.argv[i + 1], float(sys.argv[i + 2])
+
+telemetry.start_tracking(use_range)
 
 # ---------------- Read config file:
 
@@ -44,6 +66,9 @@ if json_script != "":
     Main.resolution.y = script_parameters["Resolution"][1]
     Main.antialiasing = script_parameters["AntiAliasing"]
     Main.flag_shadowmap = script_parameters["ShadowMap"]
+
+if Main.headless:
+    Main.flag_vr = Main.flag_fullscreen = Main.flag_sfx = False
 
 # If the VR is enabled the main window becomes useless
 # so we downsize it.
@@ -105,7 +130,9 @@ if Main.flag_fullscreen:
     if monitor is not None:
         Main.win = hg.NewFullscreenWindow(monitor, mode_id)
 
-if Main.win is None:
+if Main.headless:
+    Main.win = hg.NewWindow("Harfang", res_x, res_y, 32, hg.WV_Hidden)
+elif Main.win is None:
     Main.win = hg.NewWindow(res_x, res_y)
 
 if Main.flag_OpenGL:
@@ -143,6 +170,11 @@ hg.ResetClock()
 
 # ------------------- Setup state:
 Main.current_state = states.init_menu_state()
+if Main.headless:
+    telemetry.record_to(record_file, sys.argv[sys.argv.index("scenario") + 1])
+    Main.destroy_players()
+    Main.current_state = states.init_main_state()
+    Main.set_renderless_mode(True)
 
 # ------------------- Main loop:
 
@@ -156,6 +188,12 @@ while not Main.flag_exit:
             time.sleep(1 / 120)
             
         Main.update_window()
+        if Main.headless:
+            if Main.timer >= record_seconds:
+                telemetry.stop_recording()
+                Main.flag_exit = True
+        elif Main.flag_repeatable:
+            Main.wait_for_next_step()
 
 
 # ----------------- Exit:
@@ -163,8 +201,11 @@ while not Main.flag_exit:
 if Main.flag_network_mode:
     netws.stop_server()
 
-hg.StopAllSources()
-hg.AudioShutdown()
-
-hg.RenderShutdown()
-hg.DestroyWindow(Main.win)
+# Harfang's libraries crash while unloading once the user has closed the window
+# (exit code 0xc0000409). Nothing is left to save here, so end without unloading.
+sys.stdout.flush()
+if sys.platform == "win32":
+    kernel32 = ctypes.WinDLL("kernel32")
+    kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+    kernel32.TerminateProcess(ctypes.c_void_p(kernel32.GetCurrentProcess()), 0)
+os._exit(0)

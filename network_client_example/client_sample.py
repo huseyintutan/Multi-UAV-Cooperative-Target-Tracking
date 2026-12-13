@@ -2,6 +2,7 @@
 # Written by @HuseyinTutan 2024
 
 import dogfight_client as df
+import socket
 import time
 
 
@@ -18,7 +19,8 @@ def print_fps():
 		pass
 		#print(str(1 / dt))
 
-df.connect("192.168.56.1", 50888)
+# The simulator listens on this machine's own address (see source/socket_lib.py)
+df.connect(socket.gethostbyname(socket.gethostname()), 50888)
 
 time.sleep(2)
 

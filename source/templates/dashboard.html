@@ -1,296 +1,352 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <script src="https://ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sensor Info Dashboard</title>
-    <style>
-        @font-face {
-            font-family: 'Furore';
-            src: url('{{ url_for("static", filename="fonts/Furore.otf") }}') format("truetype");
-        }
-
-        body {
-            font-family: 'Furore', sans-serif;
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-            position: relative;
-        }
-
-        #video-background {
-            position: fixed;
-            right: 0;
-            bottom: 0;
-            min-width: 100%;
-            min-height: 100%;
-            width: auto;
-            height: auto;
-            z-index: -1;
-            background-size: cover;
-        }
-
-        #clock {
-            position: absolute;
-            top: 20px;
-            right: 20px;
-            font-size: 18px;
-            color: #fff;
-        }
-
-        #server-info {
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            font-size: 18px;
-            color: #fff;
-        }
-
-        .container {
-            display: flex;
-            justify-content: space-around;
-            padding: 20px;
-            flex-wrap: wrap;
-        }
-
-        .aircraft,
-        .extra-block {
-            display: flex;
-            flex-direction: column;
-            width: 30%;
-            padding: 20px;
-            border: 1px solid #ccc;
-            border-radius: 5px;
-            margin-bottom: 20px;
-            background-color: rgba(255, 255, 255, 0.7);
-            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
-        }
-
-        .aircraft .content,
-        .extra-block .content {
-            flex: 1;
-        }
-
-        .image {
-            align-self: flex-end;
-        }
-
-        .image img {
-            width: 200px;
-            height: auto;
-        }
-
-        h1 {
-            font-size: 36px;
-            text-align: center;
-            margin-top: 20px;
-            animation: glow 2s infinite alternate;
-        }
-
-        h1:hover {
-            animation-play-state: paused;
-        }
-
-        @keyframes glow {
-            0% {
-                color: #fff;
-            }
-
-            50% {
-                color: #feda6a;
-            }
-
-            100% {
-                color: #fff;
-            }
-        }
-
-        h2 {
-            font-size: 20px;
-            margin-bottom: 10px;
-        }
-
-        p {
-            margin: 5px 0;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multi-UAV Telemetry</title>
+<style>
+@font-face { font-family: Furore; src: url('{{ url_for("static", filename="fonts/Furore.otf") }}'); }
+:root { color-scheme: dark; --page:#101010; --surface:#191919; --line:#333; --text:#efefef; --muted:#9c9c9c;
+  --s1:#338ced; --s2:#e76624; --s3:#00a888; --target:#efefef; --estimate:#f2c230; --good:#0aac23; --bad:#dc3c3d; }
+* { box-sizing: border-box; }
+body { margin:0; padding:20px; background:var(--page); color:var(--text); font:14px system-ui,sans-serif; }
+header { display:flex; align-items:baseline; gap:16px; flex-wrap:wrap; margin-bottom:16px; }
+h1 { font:22px Furore,sans-serif; margin:0; } h2 { font-size:14px; margin:0 0 8px; }
+.muted { color:var(--muted); } #link { margin-left:auto; } #source { max-width:100%; }
+.card { background:var(--surface); border:1px solid var(--line); border-radius:8px; padding:14px; min-width:0; }
+#cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(165px,1fr)); gap:12px; margin-bottom:12px; }
+#charts { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr)); gap:12px; }
+#map { grid-row:span 2; }
+dl { display:grid; grid-template-columns:auto 1fr; gap:4px 12px; margin:0; } dt { color:var(--muted); } dd { margin:0; text-align:right; font-variant-numeric:tabular-nums; }
+.key { display:inline-block; width:14px; height:3px; border-radius:2px; margin-right:7px; vertical-align:middle; }
+.status { float:right; font-weight:400; } .off { opacity:.55; }
+svg { display:block; width:100%; } svg text { fill:var(--muted); font-size:11px; } .grid { stroke:var(--line); } .ground { stroke:#4a4a4a; }
+button, select { background:#262626; color:var(--text); border:1px solid var(--line); border-radius:6px; padding:4px 10px; font:inherit; cursor:pointer; }
+#player { display:flex; align-items:center; gap:10px; margin-bottom:12px; } #player[hidden] { display:none; } #seek { flex:1; min-width:60px; accent-color:var(--s1); }
+#time { font-variant-numeric:tabular-nums; } .tools { float:right; display:flex; gap:6px; margin-top:-4px; } #map svg { cursor:grab; touch-action:none; }
+#message { color:var(--bad); } #message:not(:empty) { margin-bottom:12px; }
+#tip { position:fixed; pointer-events:none; display:none; background:#262626; border:1px solid var(--line); border-radius:6px; padding:8px 10px; font-size:12px; z-index:2; }
+</style>
 </head>
-
 <body>
-    <video autoplay muted loop id="video-background">
-        <source src="{{ url_for('static', filename='videos/background.mp4') }}" type="video/mp4">
-        Your browser does not support the video tag.
-    </video>
-    <div id="clock"></div>
-    <div id="server-info">IP:127.0.0.1 Port:8181</div>
-    <h1>Sensor Info Dashboard</h1>
-    <div class="container">
-        <div class="aircraft">
-            <div class="content">
-                <h2>MIUS-1</h2>
-                <p><strong>Latitude:</strong> <span id="lat1">-</span></p>
-                <p><strong>Longitude:</strong> <span id="long1">-</span></p>
-                <p><strong>Altitude:</strong> <span id="alt1">-</span></p>
-                <p><strong>Lidar Range:</strong> <span id="range1">-</span></p>
-                <p><strong>Lidar Angle:</strong> <span id="theta1">-</span></p>
-                <p><strong>Gyro:</strong> <span id="gyro1">-</span></p>
-                <p><strong>Linear Speed:</strong> <span id="v_speed1">-</span></p>
-                <p><strong>Yaw Rate:</strong> <span id="yaw1">-</span></p>
-                <p><strong>Heading:</strong> <span id="heading1">-</span></p>
-            </div>
-            <div class="image">
-                <img src="{{ url_for('static', filename='images/mius.png') }}" alt="MIUS-1 Image">
-            </div>
-        </div>
-        <div class="aircraft">
-            <div class="content">
-                <h2>MIUS-2</h2>
-                <p><strong>Latitude:</strong> <span id="lat2">-</span></p>
-                <p><strong>Longitude:</strong> <span id="long2">-</span></p>
-                <p><strong>Altitude:</strong> <span id="alt2">-</span></p>
-                <p><strong>Lidar Range:</strong> <span id="range2">-</span></p>
-                <p><strong>Lidar Angle:</strong> <span id="theta2">-</span></p>
-                <p><strong>Gyro:</strong> <span id="gyro2">-</span></p>
-                <p><strong>Linear Speed:</strong> <span id="v_speed2">-</span></p>
-                <p><strong>Yaw Rate:</strong> <span id="yaw2">-</span></p>
-                <p><strong>Heading:</strong> <span id="heading2">-</span></p>
-            </div>
-            <div class="image">
-                <img src="{{ url_for('static', filename='images/mius.png') }}" alt="MIUS-2 Image">
-            </div>
-        </div>
-        <div class="aircraft">
-            <div class="content">
-                <h2>MIUS-3</h2>
-                <p><strong>Latitude:</strong> <span id="lat3">-</span></p>
-                <p><strong>Longitude:</strong> <span id="long3">-</span></p>
-                <p><strong>Altitude:</strong> <span id="alt3">-</span></p>
-                <p><strong>Lidar Range:</strong> <span id="range3">-</span></p>
-                <p><strong>Lidar Angle:</strong> <span id="theta3">-</span></p>
-                <p><strong>Gyro:</strong> <span id="gyro3">-</span></p>
-                <p><strong>Linear Speed:</strong> <span id="v_speed3">-</span></p>
-                <p><strong>Yaw Rate:</strong> <span id="yaw3">-</span></p>
-                <p><strong>Heading:</strong> <span id="heading3">-</span></p>
-            </div>
-            <div class="image">
-                <img src="{{ url_for('static', filename='images/mius.png') }}" alt="MIUS-3 Image">
-            </div>
-        </div>
-    </div>
+<header><h1>Multi-UAV Telemetry</h1><span class="muted">Simulator state (ground truth) · measurements and estimate are simulated</span><span id="link" role="status">Connecting…</span><select id="source" aria-label="Live view or recording"></select></header>
+<div id="message" role="alert"></div>
+<div id="player" class="card" hidden>
+  <button id="play" aria-label="Pause">❚❚</button>
+  <input id="seek" type="range" min="0" step="0.1" aria-label="Replay position">
+  <span id="time"></span>
+  <select id="rate" aria-label="Replay speed"><option value="0.5">0.5×</option><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+</div>
+<div id="cards"></div>
+<div id="charts">
+  <div class="card" id="map"><div class="tools"><button id="mode">3D</button><button id="in" aria-label="Zoom in">+</button><button id="out" aria-label="Zoom out">−</button><button id="fit">Fit</button></div><h2>Position, top view (km)</h2><svg viewBox="0 0 560 460" tabindex="0" role="img" aria-label="Top view of aircraft positions"></svg></div>
+  <div class="card" id="altitude"><h2>Altitude (m)</h2><svg viewBox="0 0 560 190" tabindex="0" role="img" aria-label="Altitude over time"></svg></div>
+  <div class="card" id="speed"><h2>Speed (km/h)</h2><svg viewBox="0 0 560 190" tabindex="0" role="img" aria-label="Speed over time"></svg></div>
+  <div class="card" id="error" hidden><h2>Target estimate: error and uncertainty (m, log scale)<span class="status muted"></span></h2><svg viewBox="0 0 560 190" tabindex="0" role="img" aria-label="Error of the target estimate over time"></svg></div>
+</div>
+<div id="tip"></div>
+<script>
+const $ = s => document.querySelector(s), WINDOW = 60;
+const history = new Map();       // id -> [{t, x, z, altitude, speed}]
+let latest = [], hover = null, now = 0;   // now: server clock or replay position, s
+const view = {zoom: 1, dx: 0, dz: 0};      // map zoom and pan (km), on top of the automatic fit
+const VIEW3D = {turn: -30, tilt: 25};      // degrees, tilt 90 looks straight down
+const angle = {on: false, ...VIEW3D};
+let scale = 1;                            // map pixels per km, set while drawing
 
-    <!-- Yeni eklenen bloklar -->
-    <div class="container">
-        <div class="extra-block">
-            <h2>TF-X</h2>
-            <p><strong>X:</strong> <span id="x">-</span></p>
-            <p><strong>Y:</strong> <span id="y">-</span></p>
-            <p><strong>Z:</strong> <span id="z">-</span></p>
-            <div class="image">
-                <img src="{{ url_for('static', filename='images/tfx.png') }}" alt="TFX Image">
-            </div>
-        </div>
-        <div class="extra-block">
-            <h2>EKF Results</h2>
-            <!-- <p><strong>Latitude:</strong> <span id="lat4">-</span></p>
-            <p><strong>Longitude:</strong> <span id="long4">-</span></p>
-            <p><strong>Altitude:</strong> <span id="alt4">-</span></p>
-            <p><strong>Vertical Speed:</strong> <span id="v_speed5">-</span></p>
-            <p><strong>Ground Speed:</strong> <span id="g_speed5">-</span></p>
-            <p><strong>Heading:</strong> <span id="heading5">-</span></p> -->
-        </div>
-        <div class="extra-block">
-            <h2>EKF Results</h2>
-            <!-- <p><strong>Latitude:</strong> <span id="lat5">-</span></p>
-            <p><strong>Longitude:</strong> <span id="long5">-</span></p>
-            <p><strong>Altitude:</strong> <span id="alt5">-</span></p>
-            <p><strong>Vertical Speed:</strong> <span id="v_speed6">-</span></p>
-            <p><strong>Ground Speed:</strong> <span id="g_speed6">-</span></p>
-            <p><strong>Heading:</strong> <span id="heading6">-</span></p> -->
-        </div>
-    </div>
+function el(name, attrs = {}, text) {
+  const e = document.createElementNS('http://www.w3.org/2000/svg', name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function tag(name, text, cls) { const e = document.createElement(name); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+function label(a) { return a.model + ' ' + a.id.replace(/\D/g, ''); }
+// Colour belongs to the aircraft number, so it never changes when others drop out.
+function color(a) { return a.side === 'target' ? 'var(--target)' : `var(--s${(parseInt(a.id.replace(/\D/g, '')) - 1) % 3 + 1})`; }
+function key(a) { const k = tag('span', undefined, 'key'); k.style.background = color(a); return k; }
 
-    <script>
-        function updateTime() {
-            var now = new Date();
-            var hours = now.getHours();
-            var minutes = now.getMinutes();
-            var seconds = now.getSeconds();
+// The rows that exist only with tracking: what was measured, or what was estimated.
+function tracked(a) {
+  const m = a.measurement, e = a.estimate, rows = [];
+  if (m?.azimuth !== undefined) rows.push(['Measured azimuth', m.azimuth.toFixed(2) + '°'], ['Measured elevation', m.elevation.toFixed(2) + '°']);
+  if (m?.range !== undefined) rows.push(['Measured range', m.range.toFixed(0) + ' m']);
+  if (a.guidance) rows.push(['Steers by', a.guidance === 'truth' ? 'true position' : 'estimate']);
+  if (e) rows.push(['Estimate error', e.error.toFixed(1) + ' m'], ['Estimate 1σ', e.sigma.toFixed(1) + ' m'],
+    ['Estimated altitude', e.position[1].toFixed(0) + ' m'], ['Method', e.method === 'fused' ? 'CI fusion' : 'central EKF']);
+  return rows;
+}
+function cards() {
+  $('#cards').replaceChildren(...latest.map(a => {
+    const card = tag('div', undefined, 'card' + (a.online ? '' : ' off')), h = tag('h2');
+    const status = tag('span', a.online ? '● Online' : '✕ Lost', 'status');
+    status.style.color = a.online ? 'var(--good)' : 'var(--bad)';
+    h.append(status, key(a), label(a));
+    const dl = tag('dl');
+    for (const [k, v] of [['Latitude', a.latitude.toFixed(5) + '°'], ['Longitude', a.longitude.toFixed(5) + '°'],
+      ['Altitude', a.altitude.toFixed(0) + ' m'], ['Speed', a.speed_kmh.toFixed(0) + ' km/h'], ['Heading', a.heading.toFixed(1) + '°'],
+      ['Pitch / roll', a.pitch.toFixed(1) + '° / ' + a.roll.toFixed(1) + '°'], ['Yaw rate', a.yaw_rate.toFixed(1) + ' °/s']])
+      dl.append(tag('dt', k), tag('dd', v));
+    for (const [k, v] of tracked(a)) { const t = tag('dt', k), d = tag('dd', v); t.style.color = d.style.color = 'var(--estimate)'; dl.append(t, d); }
+    card.append(h, dl); return card;
+  }));
+}
+function ticks(lo, hi, n = 4) {
+  const raw = (hi - lo) / n, p = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].find(m => m * p >= raw) * p, out = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(v);
+  return out;
+}
+const num = v => +v.toFixed(2) + '';
 
-            document.getElementById('clock').innerHTML = hours + ':' + (minutes < 10 ? '0' : '') + minutes + ':' + (seconds < 10 ? '0' : '') + seconds + ' ' + now.toDateString();
+function map() {
+  const svg = $('#map svg'), W = 560, H = 460, pts = [...history.values()].flat();
+  svg.replaceChildren(); if (!pts.length) return;
+  if (angle.on) return map3d(svg, W, H, pts);
+  const xs = pts.map(p => p.x / 1000), zs = pts.map(p => p.z / 1000);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  const cx = (x0 + x1) / 2 + view.dx, cz = (z0 + z1) / 2 + view.dz;
+  // Same scale on both axes, otherwise headings and distances look wrong.
+  const k = scale = Math.min(W / Math.max(x1 - x0, .4), H / Math.max(z1 - z0, .4)) / 1.25 * view.zoom, span = H / k;
+  const X = x => W / 2 + (x - cx) * k, Y = z => H / 2 - (z - cz) * k;
+  for (const t of ticks(cx - W / 2 / k, cx + W / 2 / k, 5)) svg.append(el('line', {x1: X(t), x2: X(t), y1: 0, y2: H, class: 'grid'}), el('text', {x: X(t) + 3, y: H - 4}, num(t)));
+  for (const t of ticks(cz - span / 2, cz + span / 2, 5)) svg.append(el('line', {x1: 0, x2: W, y1: Y(t), y2: Y(t), class: 'grid'}), el('text', {x: 3, y: Y(t) - 3}, num(t)));
+  const marks = [];
+  for (const a of latest) {
+    const h = history.get(a.id); if (!h?.length) continue;
+    const p = h[h.length - 1], x = X(p.x / 1000), y = Y(p.z / 1000), opacity = a.online ? 1 : .4;
+    svg.append(el('polyline', {points: h.map(q => X(q.x / 1000) + ',' + Y(q.z / 1000)).join(' '), fill: 'none', stroke: color(a), 'stroke-width': 2, 'stroke-linejoin': 'round', opacity}));
+    marks.push({a, x, y, opacity});
+    if (p.estimate) svg.append(ring(X(p.estimate[0] / 1000), Y(p.estimate[2] / 1000), opacity));
+  }
+  place(svg, W, H, marks, label);
+}
+const ring = (x, y, opacity) => el('circle', {cx: x, cy: y, r: 11, fill: 'none', stroke: 'var(--estimate)', 'stroke-width': 2, 'stroke-dasharray': '4 3', opacity});
+function place(svg, W, H, marks, text) {
+  // Labels go to the first free spot around the marker, with a line when they end up further away.
+  const boxes = marks.map(m => [m.x - 9, m.y - 9, m.x + 9, m.y + 9]);
+  for (const {a, x, y, opacity, shape} of marks) {
+    const w = text(a).length * 6.5, spots = [[12, 4], [-12 - w, 4], [-w / 2, -14], [-w / 2, 22]];
+    for (const d of [32, 50, 68, 86]) spots.push([-w / 2, -d], [-w / 2, d + 8], [d, 4], [-d - w, 4]);
+    const box = ([u, v]) => [x + u, y + v - 11, x + u + w, y + v + 3];
+    const free = b => b[0] > 0 && b[2] < W && b[1] > 0 && b[3] < H && boxes.every(c => b[2] < c[0] || b[0] > c[2] || b[3] < c[1] || b[1] > c[3]);
+    const n = Math.max(0, spots.findIndex(q => free(box(q)))), b = box(spots[n]); boxes.push(b);
+    if (n > 3) svg.append(el('line', {x1: x, y1: y, x2: (b[0] + b[2]) / 2, y2: (b[1] + b[3]) / 2, stroke: 'var(--muted)', opacity}));
+    const t = el('text', {x: b[0], y: b[3] - 3, opacity, stroke: 'var(--surface)', 'stroke-width': 4, 'paint-order': 'stroke'}, text(a));
+    t.style.fill = 'var(--text)';
+    svg.append(t, el('path', {...(shape ? {d: shape} : {d: 'M0-9 6 7 0 3-6 7Z', transform: `translate(${x} ${y}) rotate(${a.heading})`}), fill: color(a), stroke: 'var(--surface)', 'stroke-width': 2, opacity}));
+  }
+}
+// Parallel projection. Trails have a shadow at sea level, joined to each aircraft by a vertical line.
+function map3d(svg, W, H, pts) {
+  const range = f => { const v = pts.map(f); return [Math.min(...v), Math.max(...v)]; };
+  const [x0, x1] = range(p => p.x / 1000), [z0, z1] = range(p => p.z / 1000), top = Math.max(range(p => p.altitude / 1000)[1], .05);
+  let cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, cy = top / 2;
+  if (view.zoom > 1) {   // zoomed in: the aircraft matter, not the whole trail
+    const ends = latest.map(a => history.get(a.id)?.at(-1)).filter(Boolean), mid = f => (Math.min(...ends.map(f)) + Math.max(...ends.map(f))) / 2000;
+    if (ends.length) [cx, cz, cy] = [mid(p => p.x), mid(p => p.z), mid(p => p.altitude)];
+  }
+  const flat = Math.max(x1 - x0, z1 - z0, .4);
+  // Altitude is small next to the distances flown, so it may be stretched. The title says by how much.
+  const stretch = [10, 5, 2].find(f => top * f <= flat / 2) || 1;
+  // The box around everything fits at any angle, so turning does not change the size.
+  const radius = Math.hypot(x1 - x0, z1 - z0, top * stretch) / 2, k = scale = Math.min(W, H) / 2 / Math.max(radius, .3) * 1.1 * view.zoom;
+  const turn = angle.turn * Math.PI / 180, tilt = angle.tilt * Math.PI / 180, c = Math.cos(turn), s = Math.sin(turn);
+  const P = (x, z, up) => {
+    const e = x - cx, n = z - cz, depth = e * s + n * c;
+    return [W / 2 + (e * c - n * s) * k, H / 2 - ((up - cy) * stretch * Math.cos(tilt) + depth * Math.sin(tilt)) * k, depth];
+  };
+  const line = (a, b, attrs) => svg.append(el('line', {x1: a[0], y1: a[1], x2: b[0], y2: b[1], ...attrs}));
+  const trail = (h, up, attrs) => svg.append(el('polyline', {points: h.map(p => P(p.x / 1000, p.z / 1000, up(p)).slice(0, 2)).join(' '), fill: 'none', 'stroke-linejoin': 'round', ...attrs}));
 
-            setTimeout(updateTime, 1000);
-        }
+  // Ground grid in whole steps, so it is always closed at the edges
+  const step = (t => t[1] - t[0])(ticks(0, flat, 5)), grid = (lo, hi) => {
+    const first = Math.floor(lo / step), last = Math.max(first + 1, Math.ceil(hi / step));
+    return Array.from({length: last - first + 1}, (_, i) => (first + i) * step);
+  };
+  const gx = grid(x0, x1), gz = grid(z0, z1), [west, east, south, far] = [gx[0], gx[gx.length - 1], gz[0], gz[gz.length - 1]];
+  for (const t of gx) { line(P(t, south, 0), P(t, far, 0), {class: 'ground'}); const q = P(t, south - step * .35, 0); svg.append(el('text', {x: q[0], y: q[1] + 4, 'text-anchor': 'middle'}, num(t))); }
+  for (const t of gz) { line(P(west, t, 0), P(east, t, 0), {class: 'ground'}); const q = P(west - step * .35, t, 0); svg.append(el('text', {x: q[0], y: q[1] + 4, 'text-anchor': 'middle'}, num(t))); }
+  const north = P(cx, far + step * .4, 0); svg.append(el('text', {x: north[0], y: north[1] + 4, 'text-anchor': 'middle', 'font-weight': 700}, 'N'));
 
-        updateTime();
+  const marks = [];
+  for (const a of latest) {
+    const h = history.get(a.id); if (!h?.length) continue;
+    const p = h[h.length - 1], x = p.x / 1000, z = p.z / 1000, up = p.altitude / 1000, at = P(x, z, up), opacity = a.online ? 1 : .4;
+    trail(h, () => 0, {stroke: 'var(--muted)', 'stroke-width': 1, opacity: opacity * .6});
+    line(at, P(x, z, 0), {stroke: 'var(--muted)', 'stroke-dasharray': '3 3', opacity});
+    trail(h, q => q.altitude / 1000, {stroke: color(a), 'stroke-width': 2, opacity});
+    // The top view arrow, lying flat in space and pointing along the heading
+    const b = a.heading * Math.PI / 180, corner = ([right, ahead]) => P(x + (right * Math.cos(b) + ahead * Math.sin(b)) / k, z + (ahead * Math.cos(b) - right * Math.sin(b)) / k, up).slice(0, 2).join(' ');
+    if (p.estimate) { const q = P(p.estimate[0] / 1000, p.estimate[2] / 1000, p.estimate[1] / 1000); svg.append(ring(q[0], q[1], opacity)); }
+    marks.push({a, x: at[0], y: at[1], depth: at[2], opacity, shape: 'M' + [[0, 13], [8, -10], [0, -4], [-8, -10]].map(corner).join('L') + 'Z'});
+  }
+  marks.sort((a, b) => b.depth - a.depth);   // nearest last, so it is on top
+  place(svg, W, H, marks, a => `${label(a)} · ${a.altitude.toFixed(0)} m`);
+  $('#map h2').textContent = 'Position, 3D (km' + (stretch > 1 ? `, altitude ×${stretch})` : ')');
+}
+function rotate(turn, tilt) { angle.turn = (angle.turn + turn) % 360; angle.tilt = Math.max(5, Math.min(90, angle.tilt + tilt)); map(); }
+function lines(id, field) {
+  const svg = $('#' + id + ' svg'), W = 560, H = 190, L = 44, R = 12, B = 22, T = 8;
+  svg.replaceChildren();
+  const all = [...history.values()].flat(); if (!all.length) return;
+  let lo = Math.min(...all.map(p => p[field])), hi = Math.max(...all.map(p => p[field])); const pad = Math.max((hi - lo) * .1, 5); lo -= pad; hi += pad;
+  const X = t => W - R - (now - t) / WINDOW * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  for (const v of ticks(lo, hi, 4)) svg.append(el('line', {x1: L, x2: W - R, y1: Y(v), y2: Y(v), class: 'grid'}), el('text', {x: L - 6, y: Y(v) + 4, 'text-anchor': 'end'}, num(v)));
+  for (const s of [60, 40, 20, 0]) svg.append(el('text', {x: X(now - s), y: H - 5, 'text-anchor': s === 60 ? 'start' : s ? 'middle' : 'end'}, s ? `-${s} s` : 'now'));
+  for (const a of latest) svg.append(el('polyline', {points: (history.get(a.id) || []).map(p => X(p.t) + ',' + Y(p[field])).join(' '), fill: 'none', stroke: color(a), 'stroke-width': 2, 'stroke-linejoin': 'round'}));
+  if (hover?.id === id) {
+    const t = now - (1 - hover.fx) * WINDOW, tip = $('#tip'), rows = [];
+    svg.append(el('line', {x1: X(t), x2: X(t), y1: T, y2: H - B, stroke: 'var(--muted)'}));
+    for (const a of latest) {
+      const h = history.get(a.id); if (!h?.length) continue;
+      const p = h.reduce((m, q) => Math.abs(q.t - t) < Math.abs(m.t - t) ? q : m); if (Math.abs(p.t - t) > 1) continue;
+      const r = tag('div'); r.append(key(a), tag('strong', p[field].toFixed(0)), ' ' + label(a)); rows.push(r);
+    }
+    tip.replaceChildren(...rows); tip.style.display = rows.length ? 'block' : 'none';
+    tip.style.left = Math.min(hover.cx + 14, innerWidth - 150) + 'px'; tip.style.top = hover.cy + 14 + 'px';
+  }
+}
+function errorChart() {
+  const h = [...history.values()].find(h => h.some(p => p.error !== undefined)), svg = $('#error svg'), W = 560, H = 190, L = 44, R = 12, B = 22, T = 8;
+  $('#error').hidden = !h; svg.replaceChildren(); if (!h) return;
+  const pts = h.filter(p => p.error !== undefined), values = pts.flatMap(p => [p.error, p.sigma]).map(v => Math.max(v, .1));
+  const lo = Math.floor(Math.log10(Math.min(...values))), hi = Math.max(lo + 1, Math.ceil(Math.log10(Math.max(...values))));
+  const X = t => W - R - (now - t) / WINDOW * (W - L - R), Y = v => T + (hi - Math.log10(Math.max(v, .1))) / (hi - lo) * (H - T - B);
+  for (let d = lo; d <= hi; d++) svg.append(el('line', {x1: L, x2: W - R, y1: Y(10 ** d), y2: Y(10 ** d), class: 'grid'}), el('text', {x: L - 6, y: Y(10 ** d) + 4, 'text-anchor': 'end'}, num(10 ** d)));
+  for (const s of [60, 40, 20, 0]) svg.append(el('text', {x: X(now - s), y: H - 5, 'text-anchor': s === 60 ? 'start' : s ? 'middle' : 'end'}, s ? `-${s} s` : 'now'));
+  for (const [field, dash] of [['error', ''], ['sigma', '4 3']])
+    svg.append(el('polyline', {points: pts.map(p => X(p.t) + ',' + Y(p[field])).join(' '), fill: 'none', stroke: 'var(--estimate)', 'stroke-width': field === 'error' ? 2 : 1, 'stroke-dasharray': dash}));
+  const last = pts[pts.length - 1];
+  $('#error .status').textContent = `solid: error ${last.error.toFixed(1)} · dashed: 1σ ${last.sigma.toFixed(1)}`;
+}
+function draw() { map(); lines('altitude', 'altitude'); lines('speed', 'speed'); errorChart(); }
+for (const id of ['altitude', 'speed']) {
+  const svg = $('#' + id + ' svg'), leave = () => { hover = null; $('#tip').style.display = 'none'; draw(); };
+  const at = (fx, cx, cy) => { hover = {id, fx: Math.max(0, Math.min(1, fx)), cx, cy}; draw(); };
+  svg.onpointermove = e => { const r = svg.getBoundingClientRect(); at(((e.clientX - r.left) / r.width * 560 - 44) / 504, e.clientX, e.clientY); };
+  svg.onpointerleave = svg.onblur = leave;
+  svg.onkeydown = e => {
+    const d = {ArrowLeft: -.02, ArrowRight: .02}[e.key]; if (!d) return; e.preventDefault();
+    const r = svg.getBoundingClientRect(), fx = Math.max(0, Math.min(1, (hover?.id === id ? hover.fx : 1) + d)); at(fx, r.left + (44 + fx * 504) / 560 * r.width, r.top);
+  };
+}
+// (ox, oy): offset from the map centre that stays in place, in drawing units
+function zoom(f, ox = 0, oy = 0) {
+  const old = view.zoom; view.zoom = Math.max(.2, Math.min(200, old * f));
+  const d = (1 - old / view.zoom) / scale; view.dx += ox * d; view.dz -= oy * d; map();
+}
+$('#in').onclick = () => zoom(1.5); $('#out').onclick = () => zoom(1 / 1.5);
+$('#fit').onclick = () => { Object.assign(view, {zoom: 1, dx: 0, dz: 0}); Object.assign(angle, VIEW3D); map(); };
+$('#mode').onclick = () => {
+  angle.on = !angle.on; Object.assign(view, {zoom: 1, dx: 0, dz: 0});
+  $('#mode').textContent = angle.on ? '2D' : '3D';
+  $('#map h2').textContent = angle.on ? 'Position, 3D (km)' : 'Position, top view (km)';
+  $('#map svg').setAttribute('aria-label', angle.on ? '3D view of aircraft positions, arrow keys turn it' : 'Top view of aircraft positions, arrow keys move it');
+  map();
+};
+{
+  const svg = $('#map svg'); let drag = null;
+  svg.addEventListener('wheel', e => { e.preventDefault(); const b = svg.getBoundingClientRect(), f = 560 / b.width;
+    const fixed = angle.on ? [0, 0] : [(e.clientX - b.left) * f - 280, (e.clientY - b.top) * f - 230];
+    zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, ...fixed); }, {passive: false});
+  svg.onpointerdown = e => { drag = [e.clientX, e.clientY]; svg.setPointerCapture(e.pointerId); };
+  svg.onpointermove = e => {
+    if (!drag) return;
+    if (angle.on) { rotate((e.clientX - drag[0]) * .5, (e.clientY - drag[1]) * .5); drag = [e.clientX, e.clientY]; return; }
+    const f = 560 / svg.getBoundingClientRect().width / scale;
+    view.dx -= (e.clientX - drag[0]) * f; view.dz += (e.clientY - drag[1]) * f; drag = [e.clientX, e.clientY]; map();
+  };
+  svg.onpointerup = svg.onpointercancel = () => { drag = null; };
+  svg.onkeydown = e => {
+    const d = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1]}[e.key]; if (!d) return; e.preventDefault();
+    if (angle.on) rotate(d[0] * 5, d[1] * 5); else { view.dx += d[0] * 40 / scale; view.dz += d[1] * 40 / scale; map(); }
+  };
+}
 
-        function updateData1() {
-            $.ajax({
-                url: "/get_data1",
-                type: "GET",
-                success: function (data) {
-                    console.log(data);
-                    const obj = JSON.parse(data)
-                    document.getElementById("lat1").innerText = obj.latitude1;
-                    document.getElementById("long1").innerText = obj.longitude1;
-                    document.getElementById("alt1").innerText = obj.altitude1;
-                    document.getElementById("v_speed1").innerText = obj.linear_speed1;
-                    document.getElementById("gyro1").innerText = obj.gyro1;
-                    document.getElementById("heading1").innerText = obj.heading1;
-                    document.getElementById("range1").innerText = obj.lidar_range1;
-                    document.getElementById("theta1").innerText = obj.lidar_theta1;
-                    document.getElementById("x").innerText = obj.target_x;
-                    document.getElementById("y").innerText = obj.target_y;
-                    document.getElementById("z").innerText = obj.target_z;
-                    document.getElementById("target_speed").innerText = obj.target_speed;
-                }
-            });
-        }
+const clock = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+let replayInfo = null, seeking = false, needHistory = true;
+async function control(options) {
+  await fetch('/api/replay', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(options)});
+}
+$('#play').onclick = () => {
+  const ended = replayInfo.position >= replayInfo.duration;
+  if (ended) needHistory = true;
+  control(ended ? {playing: true, position: 0} : {playing: !replayInfo.playing});
+};
+$('#rate').onchange = e => control({speed: +e.target.value});
+$('#seek').oninput = e => { seeking = true; $('#time').textContent = clock(+e.target.value) + ' / ' + clock(replayInfo.duration); };
+$('#seek').onchange = async e => { await control({position: +e.target.value}); needHistory = true; seeking = false; };
 
-        function updateData2() {
-            $.ajax({
-                url: "/get_data2",
-                type: "GET",
-                success: function (data) {
-                    console.log(data);
-                    const obj = JSON.parse(data)
-                    document.getElementById("lat2").innerText = obj.latitude2;
-                    document.getElementById("long2").innerText = obj.longitude2;
-                    document.getElementById("alt2").innerText = obj.altitude2;
-                    document.getElementById("v_speed2").innerText = obj.linear_speed2;
-                    document.getElementById("gyro2").innerText = obj.gyro2;
-                    document.getElementById("heading2").innerText = obj.heading2;
-                    document.getElementById("range2").innerText = obj.lidar_range2;
-                    document.getElementById("theta2").innerText = obj.lidar_theta2;
-                }
-            });
-        }
+function showPlayer() {
+  $('#player').hidden = !replayInfo; if (!replayInfo) return;
+  const running = replayInfo.playing && replayInfo.position < replayInfo.duration;
+  $('#play').textContent = running ? '❚❚' : '▶'; $('#play').setAttribute('aria-label', running ? 'Pause' : 'Play');
+  if (document.activeElement !== $('#rate')) $('#rate').value = replayInfo.speed;
+  if (seeking) return;
+  $('#seek').max = replayInfo.duration; $('#seek').value = replayInfo.position;
+  $('#time').textContent = clock(replayInfo.position) + ' / ' + clock(replayInfo.duration);
+}
+let source;   // open recording, null for live, undefined before the first answer
+let recordings = [], liveView = true;
+function option(value, text) { const o = tag('option', text); o.value = value; return o; }
+function showSources() {
+  const options = liveView ? [option('', 'Live')] : [];
+  if (source && !recordings.some(r => r.file === source)) options.push(option(source, source));
+  for (const r of recordings) {
+    const date = new Date(r.created).toLocaleString('en-GB', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
+    options.push(option(r.file, `${r.scenario || 'Flight'} · ${date} · ${clock(r.duration)}`));
+    options[options.length - 1].title = r.file + (r.version ? ' · code ' + r.version : '');
+  }
+  const s = $('#source'), same = s.options.length === options.length && options.every((o, i) => o.value === s.options[i].value && o.text === s.options[i].text);
+  if (!same) s.replaceChildren(...options);   // an open list would close when replaced
+  s.value = source || '';
+}
+async function loadSources() {
+  try { recordings = await (await fetch('/api/recordings')).json(); showSources(); } catch { /* poll() reports the lost server */ }
+}
+$('#source').onpointerenter = $('#source').onfocus = loadSources;
+$('#source').onchange = async e => {
+  const file = e.target.value || null, message = $('#message'); message.textContent = '';
+  try {
+    const answer = await fetch('/api/open', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({file})});
+    if (!answer.ok) { message.textContent = 'Could not open: ' + (await answer.json()).error; loadSources(); }
+  } catch { message.textContent = 'Could not open: server unreachable'; showSources(); }
+};
 
-        function updateData3() {
-            $.ajax({
-                url: "/get_data3",
-                type: "GET",
-                success: function (data) {
-                    console.log(data);
-                    const obj = JSON.parse(data)
-                    document.getElementById("lat3").innerText = obj.latitude3;
-                    document.getElementById("long3").innerText = obj.longitude3;
-                    document.getElementById("alt3").innerText = obj.altitude3;
-                    document.getElementById("v_speed3").innerText = obj.linear_speed3;
-                    document.getElementById("gyro3").innerText = obj.gyro3;
-                    document.getElementById("heading3").innerText = obj.heading3;
-                    document.getElementById("range3").innerText = obj.lidar_range3;
-                    document.getElementById("theta3").innerText = obj.lidar_theta3;
-                }
-            });
-        }
-
-        setInterval(updateData1, 100);
-        setInterval(updateData2, 100);
-        setInterval(updateData3, 100);
-
-    </script>
+const sample = (a, t) => ({t, x: a.position[0], z: a.position[2], altitude: a.altitude, speed: a.speed_kmh,
+  estimate: a.estimate?.position, error: a.estimate?.error, sigma: a.estimate?.sigma});
+async function poll() {
+  const link = $('#link');
+  try {
+    const data = await (await fetch('/api/state')).json();
+    const opened = data.replay ? data.replay.file : null;
+    if (opened !== source) {   // also when another tab switched
+      source = opened; liveView = data.live; needHistory = true; seeking = false;
+      Object.assign(view, {zoom: 1, dx: 0, dz: 0}); loadSources();
+    }
+    if (data.time < now - .5) needHistory = true;   // jumped back, or the server restarted
+    now = data.time; latest = data.aircraft; replayInfo = data.replay;
+    if (needHistory) {
+      needHistory = false; history.clear();
+      if (replayInfo) for (const p of await (await fetch('/api/history')).json()) {
+        if (!history.has(p.id)) history.set(p.id, []);
+        if (p.t <= now) history.get(p.id).push(sample(p, p.t));
+      }
+    }
+    for (const id of history.keys()) if (!latest.some(a => a.id === id)) history.delete(id);
+    for (const a of latest) {
+      let h = history.get(a.id); if (!h) history.set(a.id, h = []);
+      const t = now - a.age;
+      if (a.online && (!h.length || t > h[h.length - 1].t + .01)) h.push(sample(a, t));
+      while (h.length && h[0].t < now - WINDOW) h.shift();
+    }
+    const n = latest.filter(a => a.online).length;
+    link.textContent = (n ? '● ' : '○ ') + (replayInfo ? 'Replay' : 'Live') + (n ? ` · ${n} aircraft` : replayInfo ? '' : ' · waiting for simulator');
+    showPlayer(); cards(); draw();
+  } catch { link.textContent = '✕ Server unreachable'; }
+  setTimeout(poll, 200);
+}
+poll();
+</script>
 </body>
-
 </html>

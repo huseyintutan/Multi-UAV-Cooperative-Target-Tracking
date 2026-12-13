@@ -1,0 +1,16 @@
+{
+    "start": {
+        "target": {"position": [0, 1500, 0], "heading": 0, "speed_kmh": 800},
+        "allies": [
+            {"position": [1500, 1500, -4000], "heading": 0, "speed_kmh": 800},
+            {"position": [0, 1500, -5000], "heading": 0, "speed_kmh": 800},
+            {"position": [-1500, 1500, -4000], "heading": 0, "speed_kmh": 800}
+        ]
+    },
+    "route": [
+        {"time": 0, "heading": 0, "altitude": 1500, "speed_kmh": 800},
+        {"time": 30, "heading": 90},
+        {"time": 60, "altitude": 2200},
+        {"time": 90, "heading": 180, "speed_kmh": 700}
+    ]
+}

@@ -18,7 +18,7 @@ class HUD:
 
 		cls.color_inactive = hg.Color(0.2, 0.2, 0.2, 0.5)
 		cls.color_wait_connect = hg.Color(1, 0.8, 0.8, 1)
-		cls.color_connected = hg.Color(0.3, 0.3, 0.3, 1)
+		cls.color_connected = hg.Color(0.6, 1, 0.6, 1)
 
 	# Texts:
 	@staticmethod
@@ -288,9 +288,11 @@ class HUD_Aircraft:
 
 		Overlays.add_text2D("Health: %d" % (aircraft.health_level * 100), hg.Vec2(0.05, 0.96), 0.016, (hg.Color.White * aircraft.health_level + hg.Color.Red * (1 - aircraft.health_level)) * f, Main.hud_font)
 
-		# Compute num bullets
-
-		Overlays.add_text2D("Bullets: %d" % (aircraft.get_num_bullets()), hg.Vec2(0.05, 0.94), 0.016, hg.Color.White * f, Main.hud_font)
+		if Main.flag_missiles:
+			Overlays.add_text2D("Bullets: %d" % (aircraft.get_num_bullets()), hg.Vec2(0.05, 0.94), 0.016, hg.Color.White * f, Main.hud_font)
+		else:
+			Overlays.add_text2D("%s %s" % (aircraft.model_name, aircraft.name.split("_")[-1]), hg.Vec2(0.05, 0.94), 0.016, hg.Color.White * f, Main.hud_font)
+		Overlays.add_text2D("F2: view   F3: aircraft   F4: all four   F10: hide HUD   Esc: quit", hg.Vec2(0.5, 0.015), 0.013, hg.Color(1, 1, 1, 0.7) * f, Main.hud_font, hg.DTHA_Center)
 		Overlays.add_text2D("Heading: %d" % (aircraft.get_heading()), hg.Vec2(0.49, 0.96), 0.016, hg.Color.White * f, Main.hud_font)
 
 		iactrl = aircraft.get_device("IAControlDevice")
@@ -298,7 +300,7 @@ class HUD_Aircraft:
 			c = hg.Color.Orange
 		else:
 			c = HUD.color_inactive
-		Overlays.add_text2D("IA Flight", hg.Vec2(0.45, 0.94), 0.015, c * f, Main.hud_font)
+		Overlays.add_text2D("AI Flight", hg.Vec2(0.45, 0.94), 0.015, c * f, Main.hud_font)
 
 		# Gear HUD
 		gear = aircraft.get_device("Gear")

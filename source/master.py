@@ -19,7 +19,9 @@ from missile_karaoke import *
 from missile_S400 import *
 from addon_cft import *
 from SmartCamera import *
+from split_view import SplitView
 import json
+import time
 import data_converter as dc
 import network_server as netws
 from Sprites import *
@@ -84,6 +86,17 @@ class Main:
 
     flag_network_mode = False
     flag_client_update_mode = False
+    flag_missiles = True  # fit missiles on the aircraft
+    view_keys = ["back", "left", "front", "right", "follow", "satellite"]  # order of the F2 key
+    view_id = 0
+    flag_repeatable = False  # fixed time step, fixed random seed and scripted flight
+    scenario = None  # see scenario.py
+    headless = False  # no window, as fast as possible
+    flight = None  # flight script of the running mission, see flight.py
+    next_step = 0
+    split_view = None  # four aircraft at once, see split_view.py
+    flag_split = False  # start with it
+    flag_autostart = False  # leave the menu without waiting for a key
     flag_client_connected = False
     flag_client_ask_update_scene = False
 
@@ -357,6 +370,10 @@ class Main:
 
         cls.water_reflexion = WaterReflection(cls.scene, framebuffers_resolution, cls.antialiasing, cls.flag_vr)
 
+        if not cls.flag_vr:
+            cls.split_view = SplitView(cls.scene, cls.resolution, cls.antialiasing)
+            cls.split_view.active = cls.flag_split
+
         # ---------------- Musics:
         cls.main_music_ref = [hg.LoadWAVSoundAsset("sfx/main_left.wav"), hg.LoadWAVSoundAsset("sfx/main_right.wav")]
         cls.main_music_state = [tools.create_stereo_sound_state(hg.SR_Loop), tools.create_stereo_sound_state(hg.SR_Loop)]
@@ -542,7 +559,7 @@ class Main:
     def create_missiles_from_machine_config(cls, machine:Destroyable_Machine, smoke_color):
         md = machine.get_device("MissilesDevice")
         md.set_missiles_config(machine.missiles_config)
-        if md is not None:
+        if md is not None and cls.flag_missiles:
             for j in range(md.num_slots):
                 missile_type = md.missiles_config[j]
                 missile = cls.create_missile(missile_type, machine.name + "-" + missile_type + "-" + str(j), machine.nationality)
@@ -832,32 +849,36 @@ class Main:
     @classmethod
     def control_views(cls, keyboard):
         quit_sv = False
-        if keyboard.Down(hg.K_Numpad2):
+        view = ""  # F2 and F3 do the same as the numeric pad, for keyboards without one
+        if keyboard.Pressed(hg.K_F2):
+            cls.view_id = (cls.view_id + 1) % len(cls.view_keys)
+            view = cls.view_keys[cls.view_id]
+        if keyboard.Down(hg.K_Numpad2) or view == "back":
             cls.deactivate_cockpit_view()
             quit_sv = True
             cls.player_view_mode = SmartCamera.TYPE_TRACKING
             cls.update_main_view_from_carousel()
             cls.set_track_view("back")
-        elif keyboard.Down(hg.K_Numpad8):
+        elif keyboard.Down(hg.K_Numpad8) or view == "front":
             cls.deactivate_cockpit_view()
             quit_sv = True
             cls.player_view_mode = SmartCamera.TYPE_TRACKING
             cls.update_main_view_from_carousel()
             cls.set_track_view("front")
-        elif keyboard.Down(hg.K_Numpad4):
+        elif keyboard.Down(hg.K_Numpad4) or view == "left":
             cls.deactivate_cockpit_view()
             quit_sv = True
             cls.player_view_mode = SmartCamera.TYPE_TRACKING
             cls.update_main_view_from_carousel()
             cls.set_track_view("left")
-        elif keyboard.Down(hg.K_Numpad6):
+        elif keyboard.Down(hg.K_Numpad6) or view == "right":
             cls.deactivate_cockpit_view()
             quit_sv = True
             cls.player_view_mode = SmartCamera.TYPE_TRACKING
             cls.update_main_view_from_carousel()
             cls.set_track_view("right")
 
-        elif keyboard.Pressed(hg.K_Numpad5):
+        elif keyboard.Pressed(hg.K_Numpad5) or view == "satellite":
             tgt = cls.get_player_from_caroursel_id()
             if tgt is not None:
                 cls.deactivate_cockpit_view()
@@ -867,7 +888,7 @@ class Main:
                     cls.smart_camera.setup(SmartCamera.TYPE_SATELLITE, cls.satellite_camera, tgt)
                     cls.scene.SetCurrentCamera(cls.satellite_camera)
 
-        elif keyboard.Pressed(hg.K_Numpad1):
+        elif keyboard.Pressed(hg.K_Numpad1) or keyboard.Pressed(hg.K_F3):
             if not cls.flag_network_mode:
                 if cls.user_aircraft is not None:
                     uctrl = cls.user_aircraft.get_device("UserControlDevice")
@@ -910,7 +931,7 @@ class Main:
             cls.activate_cockpit_view()
             cls.update_main_view_from_carousel()
 
-        elif keyboard.Pressed(hg.K_Numpad9):
+        elif keyboard.Pressed(hg.K_Numpad9) or view == "follow":
             cls.deactivate_cockpit_view()
             quit_sv = True
             cls.player_view_mode = SmartCamera.TYPE_FOLLOW
@@ -1318,6 +1339,10 @@ class Main:
 
     @classmethod
     def render_frame(cls):
+        if cls.split_view.ready:
+            cls.max_view_id = cls.split_view.render(cls)
+            return
+        cls.split_view.release()
         vid = 0
         views = hg.SceneForwardPipelinePassViewId()
         res_x = int(cls.resolution.x)
@@ -1527,7 +1552,7 @@ class Main:
                     vcr.update_gui(cls,cls.keyboard)
                     
             # =========== State update:
-            if cls.flag_renderless:
+            if cls.flag_renderless or cls.flag_repeatable:
                 used_dt = forced_dt
                 Main.simulation_dt = used_dt
             else:
@@ -1570,9 +1595,18 @@ class Main:
         cls.flag_client_ask_update_scene = False
 
     @classmethod
+    def wait_for_next_step(cls):
+        """Keeps the fixed time step from running faster than real time."""
+        now = time.perf_counter()
+        cls.next_step = max(cls.next_step + cls.timestep, now)
+        time.sleep(cls.next_step - now)
+
+    @classmethod
     def update_window(cls):
         #if not cls.flag_renderless_mode:
         hg.UpdateWindow(cls.win)
+        if not hg.IsWindowOpen(cls.win):
+            cls.flag_exit = True
 
     # ================================ Network ============================================
 

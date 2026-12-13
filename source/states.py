@@ -9,6 +9,8 @@ from HUD import *
 from overlays import *
 from MachineDevice import ControlDevice
 import Machines
+import flight
+from random import seed
 
 def create_inputs_names(df_device_name, control_device_name, inputs_mapping):
     im = {}
@@ -55,6 +57,7 @@ def init_menu_state():
     
     Main.set_renderless_mode(False)
     Main.flag_network_mode = False
+    Main.flag_missiles = True  # the mission can switch them off
     Main.fading_to_next_state = False
     Main.destroy_sfx()
     ParticlesEngine.reset_engines()
@@ -225,70 +228,12 @@ def menu_state(dts):
 
         yof7 = -0.1 
 
-        Overlays.add_text2D("MULTI - UAV COOPERATIVE TARGET TRACKING ", hg.Vec2(0.5, 800 / 900 - 0.08), 0.035, hg.Color.White * f, Main.hud_font, hg.DTHA_Center)
+        Overlays.add_text2D("MULTI-UAV COOPERATIVE TARGET TRACKING", hg.Vec2(0.5, 800 / 900 - 0.08), 0.035, hg.Color.White * f, Main.hud_font, hg.DTHA_Center)
         Overlays.add_text2D("110190021 - Huseyin Tutan - ITU FAA - UCK4902", hg.Vec2(0.5, 770 / 900 - 0.08), 0.025, hg.Color.White * f, Main.hud_font, hg.DTHA_Center)
 
         Missions.display_mission_title(Main, f, dts, yof7)
 
-        Overlays.add_text2D("Choose network mode then run python script.", hg.Vec2(0.5, 611 / 900 + yof7), 0.025, hg.Color(1, 1, 1, (0.7 + sin(tps * 5) * 0.3)) * f, Main.hud_font, hg.DTHA_Center)
-
-        # Number of colmuns for commands display
-        n_col = 1
-        #if Main.flag_paddle: n_col += 1
-        #if Main.flag_generic_controller: n_col += 1
-        x_step_cmds = 345 / 1600
-        x_step = 200 / 1600
-        w = x_step_cmds + n_col * x_step
-        x_start = 0.5 - (w/2)
-
-        # s = 0.015
-        # x = x_start
-        # y = 500 + yof7 * 900
-        # c = hg.Color(1., 0.9, 0.3, 1) * f
-        # if Main.flag_vr:
-        #     Overlays.add_text2D(Main.inputs_commands["display_order"][0], hg.Vec2(x, (y+20) / 900), s, c, Main.hud_font)
-        # stp = 0
-        # for i in range(1,len(Main.inputs_commands["display_order"])):
-        #     Overlays.add_text2D(Main.inputs_commands["display_order"][i], hg.Vec2(x, (y - stp) / 900), s, c, Main.hud_font)
-        #     stp += 20
-    
-        # c2 = hg.Color.Grey * f
-
-        # x += x_step_cmds
-
-        # c = hg.Color.White * f
-        
-        # Keyboard:
-        # if Main.control_mode == ControlDevice.CM_KEYBOARD:
-            
-        #     #Overlays.add_text2D("Keyboard commands", hg.Vec2(x, (y+60) / 900), s, c2, Main.hud_font)
-        #     if Main.flag_vr:
-        #         Overlays.add_text2D(Main.inputs_commands["commands_dict"]["Recenter view"]["keyboard"], hg.Vec2(x, (y+20) / 900), s, c, Main.hud_font)
-        #     stp = 0
-        #     for i in range(1, len(Main.inputs_commands["display_order"])):
-        #         command_name = Main.inputs_commands["display_order"][i]
-        #         command = Main.inputs_commands["commands_dict"][command_name]
-        #         if "keyboard" in command:
-        #             pass
-                    # Overlays.add_text2D(command["keyboard"], hg.Vec2(x, (y - stp) / 900), s, c, Main.hud_font)
-                #stp += 20
-       
-        # Joystick
-        # elif Main.control_mode == ControlDevice.CM_JOYSTICK:
-        #     #x += x_step
-        #     Overlays.add_text2D("Joystick commands - " + ControlDevice.get_current_joystick().GetDeviceName() + " / " + ControlDevice.get_current_joystick_name(), hg.Vec2(x, (y+60) / 900), s, c2, Main.hud_font)
-        #     stp = 0
-        #     for i in range(1, len(Main.inputs_commands["display_order"])):
-        #         command_name = Main.inputs_commands["display_order"][i]
-        #         command = Main.inputs_commands["commands_dict"][command_name]
-        #         if "joystick" in command:
-        #             if command["joystick"] != "":
-        #                 Overlays.add_text2D(command["joystick"],  hg.Vec2(x, (y - stp) / 900), s, c, Main.hud_font)
-        #             elif "keyboard" in command:
-        #                 Overlays.add_text2D("Keyboard - " + command["keyboard"], hg.Vec2(x, (y - stp) / 900), s, c * 0.8, Main.hud_font)
-        #         elif "keyboard" in command:
-        #             Overlays.add_text2D("Keyboard - " + command["keyboard"], hg.Vec2(x, (y - stp) / 900), s, c * 0.8, Main.hud_font)
-        #         stp += 20
+        Overlays.add_text2D("Press any key to start", hg.Vec2(0.5, 611 / 900 + yof7), 0.025, hg.Color(1, 1, 1, (0.7 + sin(tps * 5) * 0.3)) * f, Main.hud_font, hg.DTHA_Center)
 
         if vcr.is_init():
             vcr.update(Main, Main.simulation_dt)
@@ -312,6 +257,10 @@ def menu_state(dts):
                 if Main.keyboard.Pressed(k):
                     f_key = True
                     break
+        if Main.flag_autostart:
+            Main.flag_autostart = False  # only once, so the menu works again afterwards
+            f_key = True
+            Main.control_mode = AircraftUserControlDevice.CM_KEYBOARD
         if f_key:
             if Main.control_mode == AircraftUserControlDevice.CM_KEYBOARD:
                 f_start = True
@@ -363,7 +312,13 @@ def init_main_state():
     Destroyable_Machine.reset_machines()
     mission = Missions.get_current_mission()
 
+    if Main.flag_repeatable:
+        seed(0)
     mission.setup_players(Main)
+    Main.flight = None
+    if Main.flag_repeatable:
+        flight.prepare(Main, Main.scenario)
+        Main.flight = flight.fly(Main, Main.scenario)
 
     n_aircrafts = len(Main.players_allies) + len(Main.players_ennemies)
     n_missile_launchers = len(Main.missile_launchers_allies) + len(Main.missile_launchers_ennemies)
@@ -394,10 +349,11 @@ def main_state(dts):
             if Main.post_process.fade_running:
                 Main.master_sfx_volume = Main.post_process.fade_f
 
-        if Main.flag_control_views:
+        split = Main.split_view is not None and Main.split_view.active
+        if Main.flag_control_views and not split:
             Main.control_views(Main.keyboard)
 
-        if Main.flag_display_HUD:
+        if Main.flag_display_HUD and not split:
             if Main.user_aircraft is not None:
                 if Main.user_aircraft.type == Destroyable_Machine.TYPE_AIRCRAFT:
                     HUD_Aircraft.update(Main, Main.user_aircraft, Main.destroyables_list)
@@ -428,6 +384,9 @@ def main_state(dts):
     else:
         if Main.user_aircraft is not None and Main.flag_display_radar_in_renderless:
             HUD_Radar.update(Main, Main.user_aircraft, Main.destroyables_list)
+
+    if Main.flight is not None:
+        next(Main.flight, None)
 
     # Destroyable_Machines physics & movements update
     Main.update_kinetics(dts)
@@ -467,6 +426,8 @@ def main_state(dts):
         cam = Main.satellite_camera
 
     Main.smart_camera.update(cam, dts, camera_noise_level)
+    if Main.split_view is not None and not Main.flag_renderless:
+        Main.split_view.update(Main, dts)
 
     mission = Missions.get_current_mission()
 
