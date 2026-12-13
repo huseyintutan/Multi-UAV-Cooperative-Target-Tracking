@@ -126,7 +126,7 @@ def start_server():
 	global flag_server_running, listen_socket_thread
 	main.flag_client_connected = False
 	flag_server_running = True
-	listen_socket_tread = threading.Thread(target=server_update)
+	listen_socket_tread = threading.Thread(target=server_update, daemon=True)
 	listen_socket_tread.start()
 
 

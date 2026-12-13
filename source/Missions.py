@@ -475,6 +475,7 @@ class Missions:
 				mission.ennemies = script_parameters["aircrafts_ennemies"]
 				mission.allies_carriers = script_parameters["aircraft_carriers_allies_count"]
 				mission.ennemies_carriers = script_parameters["aircraft_carriers_enemies_count"]
+				main.flag_missiles = script_parameters.get("missiles", True)
 			else:
 				print("Mission configuration json file empty : " + file_name)
 
@@ -535,7 +536,8 @@ class Missions:
 			uctrl.activate()
 
 		netws.init_server(main)
-		netws.start_server()
+		if not main.headless:
+			netws.start_server()
 
 	@classmethod
 	def network_mode_end_test(cls, main):

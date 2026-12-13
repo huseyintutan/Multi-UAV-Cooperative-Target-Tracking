@@ -1,3 +1,2 @@
-cd source
-python.exe main.py
+python start.py
 pause

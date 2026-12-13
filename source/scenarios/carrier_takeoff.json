@@ -1,0 +1,6 @@
+{
+    "start": "carrier",
+    "route": [
+        {"time": 0, "heading": 360, "altitude": 600, "speed_kmh": 900}
+    ]
+}

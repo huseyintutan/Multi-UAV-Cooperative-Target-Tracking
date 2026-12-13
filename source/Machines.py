@@ -7,6 +7,7 @@ from Particles import *
 import tools
 import Physics
 from MachineDevice import *
+from mius_ai import MiusIAControlDevice  # project AI, see mius_ai.py
 import math
 from overlays import *
 
@@ -1326,7 +1327,7 @@ class Aircraft(Destroyable_Machine):
 
         self.add_device(AircraftUserControlDevice("UserControlDevice", self, Aircraft.user_inputs_mapping_file ))
         self.add_device(AircraftAutopilotControlDevice("AutopilotControlDevice", self, Aircraft.autopilot_inputs_mapping_file))
-        self.add_device(AircraftIAControlDevice("IAControlDevice", self, Aircraft.ia_inputs_mapping_file))
+        self.add_device(MiusIAControlDevice("IAControlDevice", self, Aircraft.ia_inputs_mapping_file))
         self.add_device(TargettingDevice("TargettingDevice", self, True))
         self.setup_collisions()
 
