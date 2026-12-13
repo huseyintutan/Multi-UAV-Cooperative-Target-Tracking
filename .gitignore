@@ -1,0 +1,5 @@
+__pycache__/
+/source/assets_compiled/
+/recordings/
+/.vscode/
+/Claude outputs/
