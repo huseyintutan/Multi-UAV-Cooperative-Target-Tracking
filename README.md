@@ -19,6 +19,8 @@ fixed-wing UAVs (MIUS) that follow one aircraft (TF-X).
 | Sensor models (EO/IR, laser rangefinder, GPS with drifting bias) | Working, live and on recordings |
 | Filter (`source/ekf_module.py`): IMM of constant velocity and coordinated turn, GPS bias as consider states | Same |
 | Fusion between UAVs (CI, central filter with angles only) | Same |
+| Pursuit (`source/pursuit.py`): formation that turns with the target, collision course, field of view, separation | Working |
+| Six degree of freedom flight model with wind and turbulence (`--six-dof`) | Working, optional; aircraft data are estimates |
 | Following the estimate (`--follow`) | Working; by default the UAVs use the true position |
 
 Open work is listed in [TODO.md](TODO.md).
@@ -47,9 +49,29 @@ python start.py --follow       # the UAVs steer by the estimate
 python start.py --passive      # no rangefinder, angles only
 ```
 
-Until there is a usable estimate, `--follow` falls back to the true position.
+Until there is a usable estimate, `--follow` falls back to the true position. A target
+that gets lost is followed along its last estimate for up to 20 s.
 With `--follow` each UAV also uses its own GPS position, not the true one.
 `run_batch.py` takes the same two options.
+
+### Flight model
+By default the aircraft use the simple physics of the sandbox. With `--six-dof` they are
+rigid bodies with aerodynamic tables, control surfaces, an engine and fuel:
+
+```bash
+python start.py --scenario air_weave --split --six-dof --weather moderate
+```
+
+| Part | Contents |
+|---|---|
+| `source/environment.py` | US Standard Atmosphere 1976, WGS84 gravity, wind, Dryden turbulence (`light`, `moderate`, `severe`) |
+| `source/aircraft.json` | Weights, inertia, aerodynamics, engine and limits of TF-X and MIUS: **estimates, not manufacturer data**. The MIUS is a hypothetical faster variant (79 kN with reheat, up to Mach 1.3) |
+| `source/six_dof.py` | Rotational and translational equations with quaternions, Runge-Kutta 4 at 120 Hz, actuators, engine lag, fuel burn |
+| `source/flight_control.py` | Autopilot and stick: dynamic inversion with limits for load factor and angle of attack |
+| `source/flight_link.py` | Connection with the simulator and the Monte Carlo spread |
+
+The sandbox's physics still moves an aircraft on the deck and up to 40 m after take-off.
+The Earth is flat, because the flights stay within 40 km.
 
 ### Scenarios
 ```bash
@@ -61,6 +83,7 @@ python start.py --scenario air_turns
 | `carrier_takeoff` | Take-off from the carriers, then straight (same as `--repeatable`) |
 | `air_straight` | Starts in the air, the target flies straight |
 | `air_turns` | Starts in the air, the target turns, climbs and slows down |
+| `air_weave` | Starts in the air, the target turns hard every 10 to 20 s |
 
 A scenario flies the same way every time: fixed time step and fixed random seed.
 To record many flights without a window, faster than real time:
@@ -68,7 +91,12 @@ To record many flights without a window, faster than real time:
 ```bash
 python run_batch.py                              # all scenarios, 120 s each
 python run_batch.py air_turns --duration 300     # one scenario, longer
+python run_batch.py air_weave --six-dof --weather moderate --runs 10   # Monte Carlo
 ```
+
+`--runs` changes weights, fuel, engine, drag, starting places, weather and sensor noise from
+flight to flight; the same run number always gives the same flight. At the end a table shows
+how well the target was followed (`source/pursuit_report.py`).
 
 Recordings go to `recordings/batch_<time>/` and work with the replay and
 `plot_flight.py`. A graphics card and a desktop session are still needed.

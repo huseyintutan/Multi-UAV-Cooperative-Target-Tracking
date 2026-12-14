@@ -75,6 +75,7 @@ def write_figures(packets, folder):
     axes.set_aspect("equal", adjustable="datalim")
     save(figure, axes, folder / "route.png")
 
+    write_flight_data(flights, folder)
     for name, label in (("altitude", "Altitude (m)"), ("speed_kmh", "Speed (km/h)")):
         figure, axes = new_axes((8, 3.6), "Time (s)", label)
         for flight in flights.values():
@@ -82,9 +83,34 @@ def write_figures(packets, folder):
         save(figure, axes, folder / f"{name.split('_')[0]}.png")
 
 
+def write_flight_data(flights, folder):
+    """Mach number, load factor, angle of attack and fuel, for flights with the six degree of freedom model."""
+    flights = {name: [p for p in flight if "flight" in p] for name, flight in flights.items()}
+    flights = {name: flight for name, flight in flights.items() if flight}
+    if not flights:
+        return
+    figure, axes = plt.subplots(4, figsize=(8, 9), layout="constrained", sharex=True)
+    rows = (("mach", "Mach number"), ("load_factor", "Load factor (g)"), ("alpha", "Angle of attack (°)"),
+            ("fuel_kg", "Fuel used (kg)"))
+    for ax, (name, label) in zip(axes, rows):
+        for flight in flights.values():
+            values = [p["flight"][name] for p in flight]
+            if name == "fuel_kg":
+                values = [values[0] - value for value in values]
+            ax.plot([p["t"] for p in flight], values, linewidth=1.4, **style(flight[0]))
+        ax.set_ylabel(label)
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.grid(color="#e5e5e5", linewidth=0.8)
+    axes[-1].set_xlabel("Time (s)")
+    axes[0].legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, 1.3), ncols=4)
+    figure.savefig(folder / "flight_data.png", dpi=200)
+    plt.close(figure)
+
+
 def guidance_summary(packets):
     """Aircraft id -> {"estimate": s, "truth": s, "switches": n} from the "guidance" field.
 
+    "memory" (s) is there when a lost target was followed along its last estimate.
     The time between two packets counts for the guidance of the first one.
     """
     result = {}
@@ -110,9 +136,10 @@ def main():
     write_csv(packets, folder / "flight.csv")
     write_figures(packets, folder)
     for name, found in guidance_summary(packets).items():
-        total = found["estimate"] + found["truth"]
+        memory = found.get("memory", 0)
+        total = found["estimate"] + found["truth"] + memory
         share = 100 * found["estimate"] / total if total else 0
-        print(f"{name}: estimate {found['estimate']:.0f} s ({share:.0f}%), true position {found['truth']:.0f} s, "
+        print(f"{name}: estimate {found['estimate']:.0f} s ({share:.0f}%), last estimate {memory:.0f} s, true position {found['truth']:.0f} s, "
               f"{found['switches']} switches")
     print("Written to", folder.resolve())
 

@@ -1,0 +1,35 @@
+{
+  "note": "Assumed values for flight model six_dof.py. Span, length, thrust class and maximum weight follow published figures; areas, weights, inertias and all aerodynamic values are estimates for an aircraft of this size, not manufacturer data. The MIUS is a hypothetical faster variant, so that it catches up sooner: engine of the 79 kN class with reheat, 600 kg heavier, full tank, less wave drag, Mach 1.3. The subsonic one had empty_mass_kg 4600, fuel_kg 1300, inertia_mass_kg 6000, thrust_dry_n 24500, thrust_reheat_n 41000, max_mach 0.95 and cd0 0.017, 0.018, 0.022, 0.040, 0.050, 0.052 at Mach 0, 0.8, 0.9, 1.0, 1.1, 1.3.",
+  "TFX": {
+    "empty_mass_kg": 15500, "stores_kg": 1000, "fuel_kg": 5500, "fuel_capacity_kg": 8000,
+    "wing_area_m2": 71.6, "span_m": 14.0, "chord_m": 5.9,
+    "inertia_mass_kg": 22000, "inertia_kgm2": {"xx": 42000, "yy": 235000, "zz": 265000, "xz": 3000},
+    "thrust_dry_n": 152000, "thrust_reheat_n": 258000, "spool_s": 1.0,
+    "fuel_flow_dry_kg_per_ns": 2.0e-5, "fuel_flow_reheat_kg_per_ns": 5.2e-5,
+    "max_load_factor": 9.0, "autopilot_load_factor": 5.0, "max_alpha_deg": 25, "max_mach": 1.6,
+    "roll_rate_deg_s": 180, "surface_limit_deg": 25, "surface_rate_deg_s": 80,
+    "lift": {"alpha_deg": [-20, -10, -5, 0, 5, 10, 15, 20, 25, 30, 40], "cl": [-0.95, -0.62, -0.31, 0.03, 0.36, 0.69, 0.98, 1.20, 1.32, 1.33, 1.15]},
+    "drag": {"mach": [0, 0.8, 0.9, 1.0, 1.1, 1.3, 1.6, 2.0], "cd0": [0.019, 0.020, 0.023, 0.034, 0.040, 0.039, 0.037, 0.034], "induced": 0.14},
+    "brake_cd": 0.05, "gear_cd": 0.020, "flap_cl": 0.35, "flap_cd": 0.035,
+    "side": {"beta": -0.90, "rudder": 0.12},
+    "pitch": {"zero": 0.01, "alpha": -0.10, "rate": -6.0, "elevator": -0.70},
+    "roll": {"beta": -0.06, "rate": -0.35, "yaw_rate": 0.08, "aileron": 0.11, "rudder": 0.010},
+    "yaw": {"beta": 0.12, "rate": -0.30, "roll_rate": -0.03, "aileron": -0.004, "rudder": -0.09}
+  },
+  "Miuss": {
+    "empty_mass_kg": 5200, "stores_kg": 200, "fuel_kg": 1800, "fuel_capacity_kg": 1800,
+    "wing_area_m2": 28.0, "span_m": 10.0, "chord_m": 3.4,
+    "inertia_mass_kg": 6600, "inertia_kgm2": {"xx": 7800, "yy": 34000, "zz": 39000, "xz": 500},
+    "thrust_dry_n": 49000, "thrust_reheat_n": 79000, "spool_s": 1.0,
+    "fuel_flow_dry_kg_per_ns": 2.0e-5, "fuel_flow_reheat_kg_per_ns": 5.2e-5,
+    "max_load_factor": 6.0, "autopilot_load_factor": 5.0, "max_alpha_deg": 20, "max_mach": 1.3,
+    "roll_rate_deg_s": 130, "surface_limit_deg": 25, "surface_rate_deg_s": 80,
+    "lift": {"alpha_deg": [-20, -10, -5, 0, 5, 10, 15, 20, 25, 30, 40], "cl": [-0.85, -0.55, -0.27, 0.03, 0.33, 0.62, 0.87, 1.05, 1.12, 1.10, 0.95]},
+    "drag": {"mach": [0, 0.8, 0.9, 1.0, 1.1, 1.3], "cd0": [0.017, 0.018, 0.020, 0.028, 0.032, 0.031], "induced": 0.13},
+    "brake_cd": 0.05, "gear_cd": 0.025, "flap_cl": 0.30, "flap_cd": 0.030,
+    "side": {"beta": -0.70, "rudder": 0.10},
+    "pitch": {"zero": 0.005, "alpha": -0.12, "rate": -5.0, "elevator": -0.60},
+    "roll": {"beta": -0.05, "rate": -0.33, "yaw_rate": 0.07, "aileron": 0.10, "rudder": 0.008},
+    "yaw": {"beta": 0.10, "rate": -0.28, "roll_rate": -0.03, "aileron": -0.004, "rudder": -0.08}
+  }
+}

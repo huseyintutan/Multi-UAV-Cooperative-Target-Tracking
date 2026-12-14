@@ -38,6 +38,42 @@ görmezse filtresi silinir ve o süre tabloya girmez; yani sayılar görüş kay
 veya dönüş hızı veren) silinir ve yeni ölçümle baştan başlar. Bundan önce `air_turns` kaydında, hedefi 39 s görmeyen
 aracın filtresi ıraksıyor ve canlı tahmin 72,6. saniyede tamamen kapanıyordu.
 
+## Takip algoritması ve uçuş modeli (14 Aralık 2026)
+`--follow` ile penceresiz uçuşlar; ölçüm `source/pursuit_report.py`. "Görme", bir MIUS'un hedefi görüş alanında ve
+menzilinde tuttuğu sürenin üç araç ortalaması; "kör", hiçbirinin görmediği süre. Her satır tek uçuştur.
+
+| Senaryo | Takip | Fizik | Görme | Üçü birden | Kör | Hedefe en yakın (m) | Canlı hata medyan / %95 (m) |
+|---|---|---|---|---|---|---|---|
+| `air_turns` | Eski | Sandbox | %77 | %50 | %6,4 | 53 | 5,9 / 59,9 |
+| `air_turns` | Yeni | Sandbox | %97 | %90 | %0,0 | 110 | 4,5 / 11,4 |
+| `air_turns` | Yeni | 6 serbestlik, ses altı MIUS | %100 | %100 | %0,0 | 243 | 4,4 / 7,9 |
+| `air_turns` | Yeni | 6 serbestlik, hızlı MIUS | %100 | %100 | %0,0 | 225 | 4,3 / 7,5 |
+| `air_weave` | Eski | Sandbox | %79 | %44 | %0,1 | 49 | 6,5 / 28,0 |
+| `air_weave` | Yeni | Sandbox | %85 | %67 | %1,4 | 151 | 6,9 / 47,5 |
+| `air_weave` | Yeni | 6 serbestlik, ses altı MIUS | %100 | %100 | %0,0 | 370 | 5,0 / 10,3 |
+| `air_weave` | Yeni | 6 serbestlik, hızlı MIUS | %97 | %92 | %0,0 | 161 | 5,3 / 8,6 |
+
+Simülasyonda artık hızlı MIUS uçuyor (`source/aircraft.json`): 79 kN art yakıcılı motor, 600 kg daha ağır gövde,
+1800 kg yakıt, daha az dalga sürüklemesi, en çok 1,3 Mach. **Varsayımsal bir sürümdür.** Eski değerler dosyadaki nottadır.
+Hedefin 2 km yakınına üç aracın da girdiği an (`--follow`, uçuş başından itibaren):
+
+| Senaryo | Rüzgâr | Ses altı MIUS (s) | Hızlı MIUS (s) |
+|---|---|---|---|
+| `carrier_takeoff` | Hafif | 174 | 105 |
+| `air_turns` | Yok | 42 | 35 |
+
+Bedeli: zikzakta MIUS'lar hedefe daha çok yaklaşıyor ve onu biraz daha az görüyor.
+
+- Takibin kendi katkısı, aynı fizikteki eski ve yeni satırların farkıdır. Eski takip yeni fizikle uçurulmadı.
+- Sandbox fiziğiyle `air_weave` hâlâ zor: hedef o modelde 60°/s'ye varan, gerçekte mümkün olmayan dönüşler yapıyor.
+  Orada yeni takip daha çok görüyor, ama tahmin hatasının büyük değerleri eskisinden kötü.
+- Monte Carlo (6 serbestlik, orta rüzgâr, `--follow`, `air_turns` ve `air_weave` 5'er uçuş): hızlı MIUS ile
+  görme en az %96, kör süre %0, canlı hata medyanı en çok 4,6 m, %95'i en çok 10,1 m; hedefe en az 104 m,
+  iki MIUS arası en az 144 m.
+- Uçak verileri (`source/aircraft.json`) tahmindir; yeni fizikle alınan sayılar gerçek uçakların başarımı sayılmaz.
+
+Aşağıdaki ve yukarıdaki diğer tablolar eski takip koduyla alınmış kayıtlardandır.
+
 ## Neyin etkisi ne
 Bu tablo yeniden başlatma eklenmeden önce alındı.
 

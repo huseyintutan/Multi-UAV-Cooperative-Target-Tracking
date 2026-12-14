@@ -332,6 +332,15 @@ class HUD_Aircraft:
 			Overlays.add_text2D("AIR DENSITY LOW - Damaging thrust", hg.Vec2(0.8, 0.95), 0.016, hg.Color.Red * f, Main.hud_font)
 		else:
 			c = hg.Color.White
+		if aircraft.flight_link is not None and aircraft.flight_link.position is not None:  # six degree of freedom model
+			flight = aircraft.flight_link.instruments()
+			rows = ["Mach: %.2f" % flight["mach"], "Load factor: %.1f g" % flight["load_factor"],
+					"Angle of attack: %.1f" % flight["alpha"], "Sideslip: %.1f" % flight["beta"],
+					"Engine (kN): %d" % flight["thrust_kn"], "Fuel (kg): %d" % flight["fuel_kg"],
+					"Wind (m/s): %d" % hg.Len(hg.Vec2(*flight["wind"]))]
+			for i, row in enumerate(rows):
+				Overlays.add_text2D(row, hg.Vec2(0.8, 0.34 - 0.02 * i), 0.016, hg.Color.White * f, Main.hud_font)
+
 		Overlays.add_text2D("Altitude (m): %d" % (alt),  hg.Vec2(0.8, 0.93), 0.016, c * f, Main.hud_font)
 		Overlays.add_text2D("Ground (m): %d" % (terrain_alt),  hg.Vec2(0.8, 0.91), 0.016, c * f, Main.hud_font)
 

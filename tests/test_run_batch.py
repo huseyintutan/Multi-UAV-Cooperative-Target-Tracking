@@ -26,3 +26,9 @@ def test_failed_flight_is_not_a_recording(tmp_path, monkeypatch):
     assert "code 1" in run_batch.fly("air_turns", 5, tmp_path)
     assert not list(tmp_path.glob("*.jsonl"))
     assert (tmp_path / "air_turns.log").is_file()
+
+
+def test_monte_carlo_flights_get_their_own_name(tmp_path, monkeypatch):
+    monkeypatch.setattr(subprocess, "run", simulator(0, "x"))
+    assert run_batch.fly("air_turns", 5, tmp_path, ["sixdof", "run", "2"], "air_turns_002") is None
+    assert [p.name for p in tmp_path.iterdir()] == ["air_turns_002.jsonl"]

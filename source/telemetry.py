@@ -27,9 +27,9 @@ _to_wgs84 = Transformer.from_crs("epsg:32630", "epsg:4326", always_xy=True)
 tracker = None  # tracking.LiveTracker, see start_tracking()
 
 
-def start_tracking(use_range=True):
+def start_tracking(use_range=True, seed=0):
     global tracker
-    tracker = tracking.LiveTracker(use_range=use_range)
+    tracker = tracking.LiveTracker(use_range=use_range, seed=seed)
 
 
 def annotate(packet):
@@ -56,7 +56,7 @@ def heading_rate(previous, current, dt):
     return ((current - previous + 180) % 360 - 180) / dt
 
 
-def record_to(path, scenario):
+def record_to(path, scenario, **more):
     """Writes packets straight to a file, in the same format as server.py.
 
     Used without a window, where the simulation runs faster than real time
@@ -64,7 +64,7 @@ def record_to(path, scenario):
     """
     global _file
     _file = open(path, "w", encoding="utf-8")
-    _file.write(replay.header_line(scenario))
+    _file.write(replay.header_line(scenario, **more))
 
 
 def stop_recording():
@@ -107,6 +107,9 @@ class TelemetrySender:
             "roll": aircraft.get_roll_attitude(),
             "yaw_rate": yaw_rate,
         }
+        link = getattr(aircraft, "flight_link", None)
+        if link is not None and link.position is not None:
+            packet["flight"] = link.instruments()
         if self.guidance:
             packet["guidance"] = self.guidance
         self.last_sent = self.time

@@ -1,0 +1,22 @@
+{
+    "start": {
+        "target": {"position": [0, 2000, 0], "heading": 0, "speed_kmh": 800},
+        "allies": [
+            {"position": [2500, 1800, -6000], "heading": 0, "speed_kmh": 850},
+            {"position": [0, 2000, -7000], "heading": 0, "speed_kmh": 850},
+            {"position": [-2500, 2200, -6000], "heading": 0, "speed_kmh": 850}
+        ]
+    },
+    "route": [
+        {"time": 0, "heading": 0, "altitude": 2000, "speed_kmh": 800},
+        {"time": 20, "heading": 50},
+        {"time": 32, "heading": 320, "altitude": 1600},
+        {"time": 46, "heading": 40},
+        {"time": 58, "heading": 300, "altitude": 2400, "speed_kmh": 700},
+        {"time": 75, "heading": 60, "speed_kmh": 900},
+        {"time": 90, "heading": 180, "altitude": 1500},
+        {"time": 110, "heading": 110},
+        {"time": 122, "heading": 220, "altitude": 2000, "speed_kmh": 750},
+        {"time": 136, "heading": 130}
+    ]
+}

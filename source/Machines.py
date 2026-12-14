@@ -8,6 +8,7 @@ import tools
 import Physics
 from MachineDevice import *
 from mius_ai import MiusIAControlDevice  # project AI, see mius_ai.py
+import flight_link
 import math
 from overlays import *
 
@@ -1309,6 +1310,7 @@ class Aircraft(Destroyable_Machine):
     autopilot_inputs_mapping_file = "scripts/aircraft_autopilot_inputs_mapping.json"
     ia_inputs_mapping_file = "scripts/aircraft_ia_inputs_mapping.json"
     total_aircrafts = 0
+    flight_link = None  # see flight_link.py
 
 
     def __init__(self, name, model_name, scene, scene_physics, pipeline_ressource: hg.PipelineResources, instance_scene_name, nationality, start_position, start_rotation):
@@ -1997,7 +1999,10 @@ class Aircraft(Destroyable_Machine):
 
                     physics_parameters = self.get_physics_parameters()
 
-                    mat, physics_parameters = Physics.update_physics(self.parent_node.GetTransform().GetWorld(), self, physics_parameters, dts)
+                    if flight_link.flies(self):  # six degree of freedom model
+                        mat, physics_parameters = flight_link.step(self, dts)
+                    else:
+                        mat, physics_parameters = Physics.update_physics(self.parent_node.GetTransform().GetWorld(), self, physics_parameters, dts)
 
                     # ======================== Update aircraft vars:
 

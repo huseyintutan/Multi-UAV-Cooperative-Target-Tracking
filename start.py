@@ -8,6 +8,8 @@ python start.py --no-browser    do not open the dashboard
 python start.py --follow        the MIUS steer by the estimate, not by the true position
 python start.py --passive       no rangefinder, angles only
 python start.py --split         all four aircraft on the screen (F4 switches it)
+python start.py --six-dof       flight with forces, moments, engine and fuel instead of the simple physics
+python start.py --weather light also wind and turbulence: light, moderate or severe (with --six-dof)
 Closing the simulator window stops the rest.
 """
 import argparse
@@ -21,6 +23,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "source"))
+import environment
 import scenario
 
 URL = "http://127.0.0.1:8181"
@@ -59,7 +62,11 @@ def main():
     parser.add_argument("--follow", action="store_true")
     parser.add_argument("--passive", action="store_true")
     parser.add_argument("--split", action="store_true")
+    parser.add_argument("--six-dof", action="store_true")
+    parser.add_argument("--weather", choices=environment.WEATHER, help="needs --six-dof")
     options = parser.parse_args()
+    if options.weather and not options.six_dof:
+        parser.error("--weather needs --six-dof")
     if options.scenario:
         if options.no_flight:
             parser.error("a scenario always flies, it cannot be used with --no-flight")
@@ -83,7 +90,8 @@ def main():
         if not wait_for(lambda: get_state() is not None, server, 20):
             sys.exit("The dashboard server did not start, see the message above.")
         simulator = run("main.py", "source", "autostart", *(["scenario", options.scenario] if options.scenario else []),
-                        *(word for word in ("follow", "passive", "split") if getattr(options, word)))
+                        *(word for word in ("follow", "passive", "split") if getattr(options, word)),
+                        *(["sixdof", "weather", options.weather or "calm"] if options.six_dof else []))
         print("Starting the simulator. The first start compiles the assets and can take minutes.")
         if not wait_for(mission_started, simulator, 1800):
             sys.exit("The simulator did not reach the mission, see the message above.")

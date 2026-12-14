@@ -16,10 +16,10 @@ def code_version():
         return None
 
 
-def header_line(scenario=None):
+def header_line(scenario=None, **more):
     """First line of a recording. load() skips it because it has no time."""
     return json.dumps({"header": {"scenario": scenario, "version": code_version(),
-                                  "created": datetime.now().isoformat(timespec="seconds")}}) + "\n"
+                                  "created": datetime.now().isoformat(timespec="seconds"), **more}}) + "\n"
 
 
 def summary(path):

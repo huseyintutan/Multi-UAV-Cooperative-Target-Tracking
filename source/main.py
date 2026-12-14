@@ -8,6 +8,8 @@ from Particles import *
 import network_server as netws
 import scenario
 import telemetry
+import flight_link
+import environment
 import pursuit
 import time
 import ctypes
@@ -39,6 +41,14 @@ for i in range(len(sys.argv)):
         pursuit.follow_estimate = True
     elif cmd == "split":  # all four aircraft on the screen
         Main.flag_split = True
+    elif cmd == "sixdof":  # six_dof.py moves the aircraft
+        flight_link.enabled = True
+    elif cmd == "weather":  # weather NAME, for sixdof
+        flight_link.weather = sys.argv[i + 1]
+        if flight_link.weather not in environment.WEATHER:
+            sys.exit("Unknown weather " + flight_link.weather)
+    elif cmd == "run":  # run NUMBER of a Monte Carlo series
+        flight_link.run = int(sys.argv[i + 1])
     elif cmd == "passive":  # no rangefinder
         use_range = False
     elif cmd == "scenario":
@@ -48,7 +58,7 @@ for i in range(len(sys.argv)):
         Main.headless = True
         record_file, record_seconds = sys.argv[i + 1], float(sys.argv[i + 2])
 
-telemetry.start_tracking(use_range)
+telemetry.start_tracking(use_range, flight_link.run)
 
 # ---------------- Read config file:
 
@@ -171,7 +181,10 @@ hg.ResetClock()
 # ------------------- Setup state:
 Main.current_state = states.init_menu_state()
 if Main.headless:
-    telemetry.record_to(record_file, sys.argv[sys.argv.index("scenario") + 1])
+    more = {"physics": "sandbox"}
+    if flight_link.enabled:
+        more = {"physics": "six_dof", "weather": flight_link.weather, "run": flight_link.run}
+    telemetry.record_to(record_file, sys.argv[sys.argv.index("scenario") + 1], **more)
     Main.destroy_players()
     Main.current_state = states.init_main_state()
     Main.set_renderless_mode(True)

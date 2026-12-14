@@ -4,6 +4,7 @@ The network client reacts in real time, so its commands land on a different
 simulation step in every run. Here each step is tied to simulation time instead.
 """
 from math import radians
+from random import Random
 
 
 def wait(seconds, timestep):
@@ -24,13 +25,40 @@ def place_in_air(aircraft, state):
     aircraft.record_start_state()
 
 
+def disperse(start, run):
+    """The same start with other places and speeds of the MIUS, for Monte Carlo run number run."""
+    chance = Random(f"{run} start")
+    return {**start, "allies": [
+        {**state, "position": [state["position"][0] + chance.gauss(0, 200), state["position"][1] + chance.gauss(0, 50),
+                               state["position"][2] + chance.gauss(0, 200)],
+         "speed_kmh": state["speed_kmh"] + chance.gauss(0, 20)} for state in start["allies"]]}
+
+
+def stop_gear_animations(aircrafts):
+    """To be done for all aircraft before any of them is reset.
+
+    The engine can give two aircraft the same animation number at the start of a mission.
+    Stopping that of a MIUS then also stopped the TF-X's, which flew with its gear out.
+    """
+    for aircraft in aircrafts:
+        gear = aircraft.get_device("Gear")
+        if gear is not None and gear.gear_anim_play is not None:
+            gear.scene.StopAnim(gear.gear_anim_play)
+            gear.gear_anim_play = None
+
+
 def prepare(main, scenario):
     """Start positions. Called once, after the mission created the aircraft."""
+    import flight_link  # needs harfang
+
     start = scenario["start"]
     if start == "carrier":
         return
     if len(start["allies"]) != len(main.players_allies):
         raise ValueError(f"The scenario has {len(start['allies'])} allies, the mission {len(main.players_allies)}")
+    if flight_link.run:
+        start = disperse(start, flight_link.run)
+    stop_gear_animations([*main.players_ennemies, *main.players_allies])
     place_in_air(main.players_ennemies[0], start["target"])
     for aircraft, state in zip(main.players_allies, start["allies"]):
         place_in_air(aircraft, state)
