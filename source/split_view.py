@@ -41,6 +41,10 @@ def corner(index, width, height):
 def title(aircraft, target):
     text = "%s %s   %d km/h   %d m" % (aircraft.model_name, aircraft.name.split("_")[-1],
                                        aircraft.get_linear_speed() * 3.6, aircraft.get_altitude())
+    link = getattr(aircraft, "flight_link", None)
+    if link is not None and link.position is not None:
+        flight = link.instruments()
+        text += "   M %.2f   %.1f g" % (flight["mach"], flight["load_factor"])
     if target is not None and target is not aircraft:
         a, b = (x.get_parent_node().GetTransform().GetPos() for x in (aircraft, target))
         text += "   target %d m" % dist((a.x, a.y, a.z), (b.x, b.y, b.z))

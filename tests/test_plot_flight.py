@@ -20,3 +20,10 @@ def test_guidance_summary():
                for t, g in [(0, "truth"), (1, "truth"), (2, "estimate"), (5, "estimate"), (6, "truth"), (7, "truth")]]
     packets.append({"id": "ennemy_1", "side": "target", "t": 0, "sim_time": 0})
     assert plot_flight.guidance_summary(packets) == {"ally_1": {"estimate": 4.0, "truth": 3.0, "switches": 2}}
+
+
+def test_figure_of_the_flight_model(tmp_path):
+    data = {"mach": 0.7, "load_factor": 1.0, "alpha": 1.0, "fuel_kg": 100}
+    packets = [{**packet(t, "ally_1", "ally"), "flight": data} for t in range(5)]
+    plot_flight.write_figures(packets, tmp_path)
+    assert (tmp_path / "flight_data.png").is_file()

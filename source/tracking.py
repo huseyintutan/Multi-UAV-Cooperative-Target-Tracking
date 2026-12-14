@@ -9,6 +9,8 @@ packets, so the dashboard and the recordings get them:
 
 "error" is the distance to the true position, known only to a simulation.
 """
+from collections import namedtuple
+
 import numpy as np
 
 import fusion
@@ -19,6 +21,8 @@ MAX_WAIT = 1.0  # s, ally packets further from the newest one are dropped
 NO_NEWS = 5.0  # s after which an estimate is no longer extrapolated
 RANGE_PERIODS = 1.5  # a range is shown for this many periods of the rangefinder
 RESTART = 1.0  # s back in time means the mission was started again
+
+Prediction = namedtuple("Prediction", "position velocity sigma fresh")
 
 
 class LiveTracker:
@@ -107,14 +111,15 @@ class LiveTracker:
             return None
         return np.asarray(true_position, float) + observer.own_error
 
-    def predicted(self, t):
-        """(position, sigma) of the target at time t, or None."""
+    def predicted(self, t, max_age=NO_NEWS):
+        """The Prediction of the target at time t, or None. After NO_NEWS seconds it is no longer fresh."""
         if self.estimate is None:
             return None
         then, x, covariance, _ = self.estimate
-        if not -RESTART <= t - then <= NO_NEWS:
+        age = t - then
+        if not -RESTART <= age <= max_age:
             return None
-        return x[:3] + x[3:] * (t - then), float(np.sqrt(np.trace(covariance[:3, :3])))
+        return Prediction(x[:3] + x[3:] * age, x[3:], float(np.sqrt(np.trace(covariance[:3, :3]))), age <= NO_NEWS)
 
 
 def describe(found, last_range=None):

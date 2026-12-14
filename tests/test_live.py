@@ -23,9 +23,11 @@ def test_live_estimate(use_range, method):
     estimates = feed(tracker, flight())
     assert len(estimates) > 200 and estimates[-1]["method"] == method
     assert np.median([e["error"] for e in estimates[50:]]) < 20
-    position, sigma = tracker.predicted(30.5)
-    assert position == pytest.approx([4575, 2000, 4575], abs=30) and sigma < 100
-    assert tracker.predicted(60) is None
+    found = tracker.predicted(30.5)
+    assert found.position == pytest.approx([4575, 2000, 4575], abs=30) and found.sigma < 100 and found.fresh
+    assert found.velocity == pytest.approx([150, 0, 150], abs=15)
+    assert tracker.predicted(45) is None and not tracker.predicted(45, max_age=20).fresh
+    assert tracker.predicted(60, max_age=20) is None
 
 
 def test_measurement_is_added_to_the_packet():
@@ -64,29 +66,23 @@ def test_menu_aircraft_without_a_target_do_not_pile_up():
     assert feed(tracker, flight(10))[-1]["error"] < 20
 
 
-@pytest.mark.parametrize("name, aim", [("ally_1", 1500), ("ally_2", 1000), ("ally_3", 500)])
-def test_pursuit_aims_beside_the_target(name, aim):
-    heading, speed = pursuit.command(name, (0, 0, 0), (1000, 0, 5000))
-    assert heading == pytest.approx(np.degrees(np.arctan2(aim, 5000))) and speed == 500
-    assert pursuit.command(name, (1000, 0, 4000), (1000, 0, 5000))[1] == 250
-    assert pursuit.command("ally_4", (0, 0, 0), (1, 0, 1)) is None
-
-
 class Found:
-    def __init__(self, sigma):
-        self.sigma = sigma
+    def __init__(self, sigma, fresh=True):
+        self.prediction = tracking.Prediction(np.array([1.0, 2, 3]), np.array([4.0, 5, 6]), sigma, fresh)
 
-    def predicted(self, t):
-        return np.array([1.0, 2, 3]), self.sigma
+    def predicted(self, t, max_age):
+        return self.prediction
 
 
 def test_estimate_is_steered_by_only_when_asked_and_usable(monkeypatch):
-    truth = (9, 9, 9)
-    assert pursuit.target_position(truth, Found(10), 0) == (truth, "truth")
+    place, velocity = (9, 9, 9), (7, 7, 7)
+    truth = (place, velocity, "truth")
+    assert pursuit.target_state(place, velocity, Found(10), 0) == truth
     monkeypatch.setattr(pursuit, "follow_estimate", True)
-    assert pursuit.target_position(truth, Found(10), 0) == ((1, 2, 3), "estimate")
-    assert pursuit.target_position(truth, Found(5000), 0) == (truth, "truth")
-    assert pursuit.target_position(truth, None, 0) == (truth, "truth")
+    assert pursuit.target_state(place, velocity, Found(10), 0) == ((1, 2, 3), (4, 5, 6), "estimate")
+    assert pursuit.target_state(place, velocity, Found(10, fresh=False), 0)[2] == "memory"
+    assert pursuit.target_state(place, velocity, Found(5000), 0) == truth
+    assert pursuit.target_state(place, velocity, None, 0) == truth
 
 
 class Believed:

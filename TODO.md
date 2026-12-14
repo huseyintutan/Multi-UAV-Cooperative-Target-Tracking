@@ -32,15 +32,16 @@ LIDAR ve derinlik kamerası gösterir. Örnek uçuştaki mesafelerde bu ikisi i�
 | 1-2: Sensörler | Çalışıyor, simülatörde denendi |
 | 3: Filtre (IMM, GPS sapması, yeniden başlatma) | Çalışıyor, simülatörde denendi |
 | 4: Füzyon | Çalışıyor, simülatörde denendi |
-| 5: Takip | Varsayılan gerçek konum; `--follow` ile hedef için tahmin, kendisi için GPS konumu; simülatörde denendi |
+| Uçuş modeli (6 serbestlik derecesi, rüzgâr, türbülans) | `--six-dof` ile; simülatörde denendi, uçak verileri tahmini |
+| 5: Takip | Hedefle dönen formasyon; varsayılan gerçek konum; `--follow` ile hedef için tahmin, kendisi için GPS konumu; simülatörde denendi |
 | Simülatör içi kod (`source/mius_ai.py`) | Sandbox'tan ayrıldı; simülatörde denendi |
 
 ### Sıradaki adımlar
 1. Paketleri kur: `py -3.12 -m pip install -r source/requirements.txt pytest`.
-2. Gözden geçir ve commit et, push edip GitHub Actions'ın çalıştığını gör.
+2. `source/aircraft.json` içindeki tahmini uçak verilerini kaynaklı değerlerle değiştir (tezde kullanmadan önce).
 3. Canlı pencerede `python start.py` ve `--follow --passive` (yalnız `--follow` denendi; diğerleri penceresiz uçtu).
 4. Sonra: harfang 3.2.7, uçuş GIF'i, `.git` küçültme; hareket ve takip fikirleri, kaçan ve takip eden uçak
-   davranışları (4. bölüm sonu). Önce kaçan uçağın dümdüz gitmemesi: filtre ve takip ancak o zaman sınanır.
+   davranışları (4. bölüm sonu). `air_weave` senaryosu sabit bir zikzak; sıradaki iş MIUS'lara tepki veren hedef.
 
 ## 2. Sistem nasıl işliyor
 
@@ -59,7 +60,12 @@ LIDAR ve derinlik kamerası gösterir. Örnek uçuştaki mesafelerde bu ikisi i�
 |---|---|
 | `start.py` | Hepsini birlikte başlatır |
 | `source/main.py`, `master.py`, `states.py` | Simülatörün ana döngüsü, kameralar, menü |
-| `source/Physics.py` | Uçuş fiziği |
+| `source/Physics.py` | Sandbox'ın basit uçuş fiziği (varsayılan) |
+| `source/environment.py` | Atmosfer (USSA 1976), yerçekimi (WGS84), rüzgâr, Dryden türbülansı |
+| `source/six_dof.py`, `aircraft.json` | 6 serbestlik dereceli model ve uçak verileri |
+| `source/flight_control.py` | Bu modelin otopilotu ve kumandası |
+| `source/flight_link.py` | Modelin simülatöre bağlanması, Monte Carlo dağılımları |
+| `source/pursuit_report.py` | Kayıtlarda takibin ne kadar iyi olduğu |
 | `source/Machines.py` | Uçak sınıfları |
 | `source/MachineDevice.py` | Uçak cihazları: otopilot, yapay zekâ, hedefleme (sandbox'taki ile aynı) |
 | `source/mius_ai.py` | Projeye özel yapay zekâ: telemetri, formasyonda takip (`Machines.py` bunu kullanır) |
@@ -137,7 +143,6 @@ Tasarım `docs/tasarim_onerisi.md` dosyasında. Sırayla yapılacak; 1-3 sistemi
 
 ## 4. Yapılacaklar: yazılım ve depo
 
-- [ ] Değişiklikleri gözden geçir ve commit et. Şu an hiçbiri commit edilmedi.
 - [ ] `.git` klasörü 684 MB. Derlenmiş dosyalar takipten çıktı ama geçmişte duruyor. Küçültmek geçmişi yeniden yazmayı gerektirir, önce yedek al.
 - [ ] README'ye kısa bir uçuş GIF'i ekle.
 - [x] Yeni akış diyagramı README'de (Mermaid). Eski diyagramların açıklaması `docs/eski_diyagramlar/README.md`.
@@ -152,13 +157,13 @@ Tasarım `docs/tasarim_onerisi.md` dosyasında. Sırayla yapılacak; 1-3 sistemi
 ### Geliştirme fikirleri
 Öncelik sırasıyla:
 
-- [ ] **Otomatik test:** `.github/workflows/tests.yml` yerinde. Push edilecek ve GitHub'da çalıştığı görülecek.
+- [x] **Otomatik test:** `.github/workflows/tests.yml` GitHub'da çalışıyor.
 - [x] **Kod ayrımı:** Projeye özel yapay zekâ `source/mius_ai.py` içinde, `MachineDevice.py` sandbox'taki ile aynı.
   `Machines.py`'de iki satır farkı var (import ve cihazın oluşturulması). Hata ayıklama `print`'leri kaldırıldı.
 
 ### Hareket ve takip algoritmaları: fikirler
 Kod bugün şöyle: hedef için IMM (sabit hız + yatay koordineli dönüş), üç araç arasında CI veya merkezi filtre;
-takipte her MIUS hedefin yanındaki sabit bir noktaya (doğu/kuzey ekseninde ±500 m) burnunu çevirir, hız 250 ya da 500.
+takipte her MIUS hedefin arkasında, onunla dönen bir noktayı tutar; yetişemiyorsa en yüksek hızda kesişme rotası uçar.
 Her grup kendi içinde öncelik sırasında. Çoğu, simülatörden kayıt alındıktan sonra anlam kazanır.
 
 **Hedef hareket modeli ve filtre**
@@ -178,16 +183,16 @@ Her grup kendi içinde öncelik sırasında. Çoğu, simülatörden kayıt alın
 - [ ] Ölçüm göndermek ile tahmin göndermek arasında bant genişliği / doğruluk karşılaştırması.
 
 **Takip ve güdüm (`source/pursuit.py`)**
-- [ ] Formasyon noktası hedefin kendi eksenlerinde olsun (şimdi dünya ekseninde, hedef dönünce düzen bozuluyor).
-- [ ] Öncülü takip: hedefin şimdiki değil tahmini hızla birkaç saniye sonraki konumuna yönel.
-- [ ] Hız için 250/500 aç-kapa yerine mesafe hatasına göre PI denetimi; salınım ve aşma azalır.
-- [ ] Hedefi sensörün görüş alanında tut (burundan ±60°); şu an takip bunu gözetmiyor, ölçüm kopabiliyor.
+- [x] Formasyon noktası hedefin kendi eksenlerinde ve dönüşü hesaba katıyor.
+- [x] Öncülü takip: hedefin hızı hesaba katılıyor, uzaktan kesişme rotası uçuluyor.
+- [x] Hız 250/500 aç-kapa yerine boşluğa ve frenleme payına göre.
+- [x] Hedef sensörün görüş alanında tutuluyor (burundan en çok 50°).
 - [ ] Gözlenebilirliğe göre yerleşim: yalnız açıda doğruluk bakış doğrultularının kesişme açısına bağlı.
   MIUS'ları geometriyi iyileştirecek şekilde yay (ör. GDOP veya Fisher bilgisini en iyileyen açılar).
-- [ ] Tahmin yokken gerçek konuma dönmek yerine son tahmine doğru git ya da arama düzenine geç (daha gerçekçi).
+- [x] Hedef kaybolunca 20 s son tahmin izleniyor, gerçek konuma ancak ondan sonra dönülüyor. Ayrı arama düzeni yok.
 - [ ] Sensör yönetimi: hangi MIUS'un lazer kullanacağına geometri ve belirsizliğe göre karar ver.
-- [ ] MIUS'lar arasında çarpışma önleme ve irtifa ayrımı.
-- [ ] Kapalı döngü ölçütleri: formasyon hatası, hedefin görüş alanında kalma süresi, `--follow` ile tahmin hatası.
+- [x] MIUS'lar arasında ve hedefe karşı mesafe koruma (500 m altında uzaklaşma), 60 m irtifa ayrımı.
+- [x] Kapalı döngü ölçütleri (`source/pursuit_report.py`): görüş süresi, uzaklıklar, tahmin hatası.
 
 ### Kaçan ve takip eden uçak: ayrı davranışlar
 Şu an iki taraf da edilgen: TF-X yalnız senaryodaki sabit rotayı (`route`) ya da `client_sample.py`'deki
@@ -199,7 +204,7 @@ tek yönü uçuyor, MIUS'ların hepsi aynı kuralla formasyon tutuyor. Gerçekç
 - [ ] Tepkili kaçış: bir MIUS yaklaşınca sert dönüş (break turn), takipçilere dik uçma (beam), alçalma.
   Bunun için TF-X'in de MIUS'ların konumunu bilmesi gerekir; ayrı bir `evader.py` modülü.
 - [ ] Sensörden kaçma: MIUS'ların görüş alanından ve lazer menzilinden çıkmaya çalışma.
-- [ ] Uçuş zarfı sınırları: en büyük yük faktörü, dönüş hızı, tırmanma hızı; manevralar bunların içinde kalsın.
+- [x] Uçuş zarfı sınırları (`--six-dof`): yük faktörü, hücum açısı, Mach, motor gücü.
 - [ ] Zorluk seviyeleri (düz, manevralı, tepkili); `evaluate.py` sonuçları her seviye için ayrı raporlansın.
 - [ ] IMM'in asıl sınavı bu: manevralı hedefte sabit hız ve IMM karşılaştırması simülatör kayıtlarıyla.
 
@@ -227,7 +232,9 @@ tek yönü uçuyor, MIUS'ların hepsi aynı kuralla formasyon tutuyor. Gerçekç
 - [x] Kayıt başlığı: her kaydın ilk satırında senaryo adı, tarih ve kod sürümü
 - [x] Kayıt listesi: panelden kayıt açma ve canlı görünüme dönme
 - [x] Panelde 3B görünüm: döndürme, yakınlaştırma, yerdeki gölge ve irtifa çizgileri
-- [x] 71 otomatik test
+- [x] TF-X'in havada açık kalan iniş takımı düzeltildi (`flight.stop_gear_animations`)
+- [x] 6 serbestlik dereceli uçuş modeli, rüzgâr ve türbülans, Monte Carlo (`--six-dof`, `--weather`, `--runs`)
+- [x] 105 otomatik test
 - [x] Lisans GPL v3 olarak düzeltildi (sandbox bu lisansla dağıtılıyor)
 
 ## 6. Komutlar
@@ -238,6 +245,8 @@ python start.py --repeatable                                           # her sef
 python start.py --scenario air_turns                                   # senaryo uçur
 python start.py --follow                                               # MIUS'lar tahmini takip eder
 python start.py --split                                                # dört uçak aynı ekranda
+python start.py --scenario air_weave --split --six-dof --weather light # gerçekçi model, rüzgârlı
+python run_batch.py --six-dof --weather moderate --runs 10             # Monte Carlo
 python start.py --passive                                              # lazersiz, yalnız açı
 python run_batch.py                                                    # tüm senaryolar, penceresiz
 pip install pytest && pytest tests                                     # testler

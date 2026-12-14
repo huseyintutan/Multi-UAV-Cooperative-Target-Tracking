@@ -71,7 +71,7 @@ function tracked(a) {
   const m = a.measurement, e = a.estimate, rows = [];
   if (m?.azimuth !== undefined) rows.push(['Measured azimuth', m.azimuth.toFixed(2) + '°'], ['Measured elevation', m.elevation.toFixed(2) + '°']);
   if (m?.range !== undefined) rows.push(['Measured range', m.range.toFixed(0) + ' m']);
-  if (a.guidance) rows.push(['Steers by', a.guidance === 'truth' ? 'true position' : 'estimate']);
+  if (a.guidance) rows.push(['Steers by', ({truth: 'true position', memory: 'last estimate'})[a.guidance] || 'estimate']);
   if (e) rows.push(['Estimate error', e.error.toFixed(1) + ' m'], ['Estimate 1σ', e.sigma.toFixed(1) + ' m'],
     ['Estimated altitude', e.position[1].toFixed(0) + ' m'], ['Method', e.method === 'fused' ? 'CI fusion' : 'central EKF']);
   return rows;
@@ -85,7 +85,10 @@ function cards() {
     const dl = tag('dl');
     for (const [k, v] of [['Latitude', a.latitude.toFixed(5) + '°'], ['Longitude', a.longitude.toFixed(5) + '°'],
       ['Altitude', a.altitude.toFixed(0) + ' m'], ['Speed', a.speed_kmh.toFixed(0) + ' km/h'], ['Heading', a.heading.toFixed(1) + '°'],
-      ['Pitch / roll', a.pitch.toFixed(1) + '° / ' + a.roll.toFixed(1) + '°'], ['Yaw rate', a.yaw_rate.toFixed(1) + ' °/s']])
+      ['Pitch / roll', a.pitch.toFixed(1) + '° / ' + a.roll.toFixed(1) + '°'], ['Yaw rate', a.yaw_rate.toFixed(1) + ' °/s'],
+      ...(a.flight ? [['Mach', a.flight.mach.toFixed(2)], ['Load factor', a.flight.load_factor.toFixed(1) + ' g'],
+        ['Angle of attack', a.flight.alpha.toFixed(1) + '°'], ['Fuel', a.flight.fuel_kg.toFixed(0) + ' kg'],
+        ['Wind', Math.hypot(...a.flight.wind).toFixed(0) + ' m/s']] : [])])
       dl.append(tag('dt', k), tag('dd', v));
     for (const [k, v] of tracked(a)) { const t = tag('dt', k), d = tag('dd', v); t.style.color = d.style.color = 'var(--estimate)'; dl.append(t, d); }
     card.append(h, dl); return card;

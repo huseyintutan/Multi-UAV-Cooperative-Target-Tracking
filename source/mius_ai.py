@@ -10,6 +10,7 @@ Machines.py). Compared with the original it
 """
 import harfang as hg
 
+import flight_link
 import pursuit
 import telemetry
 from MachineDevice import AircraftIAControlDevice, ControlDevice
@@ -21,6 +22,7 @@ class MiusIAControlDevice(AircraftIAControlDevice):
         self.IA_altitude_min = 200
         self.IA_altitude_safe = 500
         self.telemetry = telemetry.TelemetrySender()
+        self.guidance = pursuit.Guidance()
 
     def update(self, dts):
         self.telemetry.update(self.machine, dts)
@@ -75,21 +77,30 @@ class MiusIAControlDevice(AircraftIAControlDevice):
 
     def follow_target(self, aircraft, td, autopilot, alt):
         ally_pos = aircraft.parent_node.GetTransform().GetPos()
-        true_pos = td.targets[td.target_id - 1].get_parent_node().GetTransform().GetPos()
+        target = td.targets[td.target_id - 1]
+        true_pos = target.get_parent_node().GetTransform().GetPos()
+        v = target.get_move_vector()
 
-        # With "follow" the estimate of the tracker replaces the true position
-        position, source = pursuit.target_position((true_pos.x, true_pos.y, true_pos.z), telemetry.tracker,
-                                                   self.telemetry.time)
-        target_altitude = position[1] if source == "estimate" else td.target_altitude
+        # With "follow" the estimate of the tracker replaces the true state
+        t = self.telemetry.time
+        position, velocity, source = pursuit.target_state((true_pos.x, true_pos.y, true_pos.z), (v.x, v.y, v.z),
+                                                          telemetry.tracker, t)
         self.telemetry.guidance = source
-
         own, _ = pursuit.own_position(aircraft.name, (ally_pos.x, ally_pos.y, ally_pos.z), telemetry.tracker)
-        steer = pursuit.command(aircraft.name, own, position)
-        if steer is not None:
-            autopilot.set_autopilot_heading(steer[0])
-            autopilot.set_autopilot_speed(steer[1])
+        pursuit.data_link.send(aircraft.name, t, own)
 
+        max_speed = flight_link.max_speed(aircraft)
+        steer = self.guidance.command(aircraft.name, t, own, position, velocity,
+                                      pursuit.data_link.others(aircraft.name, t), max_speed or pursuit.MAX_SPEED,
+                                      lost=source == "memory")
         self.IA_flag_go_to_target = True
+        if steer is None:
+            return
+        heading, speed, altitude = steer
+        autopilot.set_autopilot_heading(heading)
+        autopilot.set_autopilot_speed(speed)
         # The height difference is seen from the believed own position. It is added to
-        # the true altitude, because the autopilot holds that one.
-        autopilot.set_autopilot_altitude(alt + (target_altitude - own[1]) / 10)
+        # the true altitude, because the autopilot holds that one. The sandbox's
+        # autopilot climbs too steeply for a large difference, so it gets a tenth of it.
+        part = 1 if max_speed else 0.1
+        autopilot.set_autopilot_altitude(alt + part * (altitude - own[1]))
