@@ -1,2 +1,4 @@
-python -m pip install -r source\requirements.txt
+cd /d "%~dp0"
+python tools\windows_setup.py
+if errorlevel 1 exit /b 1
 pause

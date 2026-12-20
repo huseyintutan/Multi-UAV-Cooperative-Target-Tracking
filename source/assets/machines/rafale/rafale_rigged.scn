@@ -1,5 +1,6 @@
 {
 	"anims": [
+		{"anim": {"flags": [], "t_start": 0, "t_end": 3000000000}, "idx": 67},
 		{
 			"anim": {
 				"bool": [
@@ -9301,7 +9302,7 @@
 	],
 	"scene_anims": [
 		{
-			"anim": null,
+			"anim": 67,
 			"frame_duration": 50000000,
 			"name": "gear_fr_close",
 			"node_anims": [
@@ -9446,7 +9447,7 @@
 			"t_start": 0
 		},
 		{
-			"anim": null,
+			"anim": 67,
 			"frame_duration": 50000000,
 			"name": "gear_open",
 			"node_anims": [

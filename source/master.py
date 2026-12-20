@@ -1552,7 +1552,9 @@ class Main:
                     vcr.update_gui(cls,cls.keyboard)
                     
             # =========== State update:
-            if cls.flag_renderless or cls.flag_repeatable:
+            # Each client update requests one physics step. Socket and render
+            # latency must not change the carrier take-off integration step.
+            if cls.flag_renderless or cls.flag_repeatable or cls.flag_client_update_mode:
                 used_dt = forced_dt
                 Main.simulation_dt = used_dt
             else:

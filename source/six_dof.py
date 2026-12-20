@@ -8,7 +8,7 @@ flight_link.py.
 """
 import json
 from bisect import bisect_right
-from math import asin, atan2, cos, exp, pi, radians, sin, sqrt
+from math import asin, atan2, cos, exp, isfinite, pi, radians, sin, sqrt
 from pathlib import Path
 
 import environment
@@ -22,6 +22,33 @@ IDLE = 0.05  # thrust of the idling engine, as a part of the dry thrust
 def load_data(path=DATA):
     return {name: value for name, value in json.loads(Path(path).read_text(encoding="utf-8")).items()
             if name != "note"}
+
+
+def validate_aircraft(data):
+    """Physical consistency checks, including after Monte Carlo perturbations."""
+    for key in ("empty_mass_kg", "inertia_mass_kg", "fuel_capacity_kg", "mtow_kg"):
+        if not isfinite(data[key]) or data[key] <= 0:
+            raise ValueError(f"Invalid {key}")
+    if not 0 <= data["fuel_kg"] <= data["fuel_capacity_kg"]:
+        raise ValueError("Invalid fuel load")
+    if not 0 <= data["stores_kg"] <= data.get("max_payload_kg", data["mtow_kg"]):
+        raise ValueError("Invalid payload")
+    if sum(data[k] for k in ("empty_mass_kg", "fuel_kg", "stores_kg")) > data["mtow_kg"]:
+        raise ValueError("Take-off mass exceeds MTOW")
+    # Only the xz product of inertia is nonzero. The three principal moments
+    # must be positive and satisfy the triangle inequality.
+    x, y, z, xz = (data["inertia_kgm2"][k] for k in ("xx", "yy", "zz", "xz"))
+    delta = sqrt((x - z) ** 2 + 4 * xz ** 2)
+    a, b, c = sorted(((x + z - delta) / 2, y, (x + z + delta) / 2))
+    if not (0 < a and c <= a + b and isfinite(c)):
+        raise ValueError("Invalid inertia tensor")
+    for table_name, axis, values in (("lift", "alpha_deg", "cl"), ("drag", "mach", "cd0")):
+        xs, ys = data[table_name][axis], data[table_name][values]
+        if (len(xs) < 2 or len(xs) != len(ys) or not all(map(isfinite, xs + ys))
+                or any(a >= b for a, b in zip(xs, xs[1:]))):
+            raise ValueError(f"Invalid {table_name} table")
+    if min(data["drag"]["cd0"]) < 0 or not 0 <= data["drag"]["induced"] < float("inf"):
+        raise ValueError("Invalid drag coefficient")
 
 
 def clip(value, low, high):
@@ -86,6 +113,7 @@ class Vehicle:
     """
 
     def __init__(self, data, latitude=0.0):
+        validate_aircraft(data)
         self.data = data
         self.latitude = latitude
         self.fuel = data["fuel_kg"]

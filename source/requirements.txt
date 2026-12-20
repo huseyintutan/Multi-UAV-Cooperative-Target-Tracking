@@ -1,5 +1,5 @@
 tqdm
-harfang==3.2.5
+harfang==3.2.7
 flask
 pyproj
 numpy

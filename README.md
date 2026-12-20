@@ -7,6 +7,11 @@ A sophisticated simulation environment for cooperative target tracking using mul
 
 ![Dashboard Overview](img/dashboard.png)
 
+![Top-down replay of the reactive flight at ten times simulation speed](img/air_reactive.gif)
+
+The animation uses recorded positions and altitudes from a 90-second
+`air_reactive --follow` simulation. Each grid square spans one kilometre.
+
 ## Project Description
 The goal is to improve target tracking accuracy by combining data from three
 fixed-wing UAVs (MIUS) that follow one aircraft (TF-X).
@@ -28,14 +33,20 @@ Open work is listed in [TODO.md](TODO.md).
 ## Quick Start
 Python 3 and a graphics card with OpenGL are required. Tested on Windows with Python 3.12.
 
-```bash
+```powershell
 git clone https://github.com/huseyintutan/Multi-UAV-Cooperative-Target-Tracking
 cd Multi-UAV-Cooperative-Target-Tracking
-pip install -r source/requirements.txt
-python start.py
+python tools/windows_setup.py
+.\.venv\Scripts\python.exe start.py
 ```
 
 On Windows you can run `0-install-requirements.bat` and then `1-start.bat` instead.
+Use Windows x64 CPython 3.12. The setup script creates a project-local virtual
+environment. The published Harfang 3.2.7 wheel has conflicting filename and
+internal tags. The script checks the original archive hash, repackages it for
+the tested interpreter and verifies the payload is unchanged. This is a
+local build. For subsequent commands, activate the environment first or use
+`.venv\Scripts\python.exe` in place of `python`.
 The first start compiles the assets and can take minutes. `start.py` then opens the
 simulator and the dashboard (http://127.0.0.1:8181) and flies the aircraft.
 Closing the simulator window stops everything.
@@ -65,7 +76,7 @@ python start.py --scenario air_weave --split --six-dof --weather moderate
 | Part | Contents |
 |---|---|
 | `source/environment.py` | US Standard Atmosphere 1976, WGS84 gravity, wind, Dryden turbulence (`light`, `moderate`, `severe`) |
-| `source/aircraft.json` | Weights, inertia, aerodynamics, engine and limits of TF-X and MIUS: **estimates, not manufacturer data**. The MIUS is a hypothetical faster variant (79 kN with reheat, up to Mach 1.3) |
+| `source/aircraft.json` | [Published specifications and assumptions](docs/aircraft_sources.md). The MIUS is a hypothetical faster variant (79 kN with reheat, up to Mach 1.3) |
 | `source/six_dof.py` | Rotational and translational equations with quaternions, Runge-Kutta 4 at 120 Hz, actuators, engine lag, fuel burn |
 | `source/flight_control.py` | Autopilot and stick: dynamic inversion with limits for load factor and angle of attack |
 | `source/flight_link.py` | Connection with the simulator and the Monte Carlo spread |
@@ -84,6 +95,20 @@ python start.py --scenario air_turns
 | `air_straight` | Starts in the air, the target flies straight |
 | `air_turns` | Starts in the air, the target turns, climbs and slows down |
 | `air_weave` | Starts in the air, the target turns hard every 10 to 20 s |
+| `air_random` | Seeded changes in heading, altitude and speed every 10–18 s |
+| `air_reactive` | At each decision within 5 km of a UAV the target turns perpendicular to the nearest line of sight and commands a descent |
+
+For the two generated profiles, set the integer seed in `maneuver` and use
+one initial route step. The reactive profile reads true simulator positions.
+To compare the two motion models on identical recordings, run
+
+```bash
+python run_batch.py air_straight air_random air_reactive --follow --duration 90 --output recordings/profiles
+python source/evaluate.py recordings/profiles --compare --seeds 5
+```
+
+`comparison.csv` in the recording folder pairs CV and IMM by seed and time.
+See [sample results](docs/profile_results.md).
 
 A scenario flies the same way every time: fixed time step and fixed random seed.
 To record many flights without a window, faster than real time:

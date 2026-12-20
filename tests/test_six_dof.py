@@ -10,6 +10,18 @@ import six_dof
 DATA = six_dof.load_data()
 
 
+@pytest.mark.parametrize("field,value", [
+    ("empty_mass_kg", 8500), ("fuel_kg", 1801), ("stores_kg", 1501),
+    ("inertia_kgm2", {"xx": 1, "yy": 1, "zz": 3, "xz": 0}),
+    ("inertia_kgm2", {"xx": 1, "yy": 1, "zz": 1, "xz": 2}),
+    ("lift", {"alpha_deg": [0, 0], "cl": [0.1, 0.2]}),
+    ("drag", {"mach": [0, 1], "cd0": [-1, 0.1], "induced": 0.1}),
+])
+def test_rejects_inconsistent_aircraft_data(field, value):
+    with pytest.raises(ValueError):
+        six_dof.Vehicle({**DATA["Miuss"], field: value})
+
+
 def flying(name, speed=222.0, height=1500.0):
     vehicle = six_dof.Vehicle(DATA[name], 0.0)
     vehicle.trim((0.0, 0.0, -height), (speed, 0.0, 0.0))

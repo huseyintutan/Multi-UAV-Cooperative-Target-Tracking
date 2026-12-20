@@ -111,6 +111,6 @@ df.set_client_update_mode(False)
 
 # Disconnect from the Dogfight server
 
-#df.disconnect()
+df.disconnect()
 
 

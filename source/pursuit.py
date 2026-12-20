@@ -12,14 +12,15 @@ Positions and velocities are (east, up, north) in metres and m/s.
 from math import atan2, cos, degrees, exp, hypot, pi, radians, sin, sqrt
 
 # Place of each MIUS from the target, (ahead, right, up) of its course, m
-SLOTS = {"ally_1": (-1000, 1000, 60), "ally_2": (-1300, 0, 0), "ally_3": (-1000, -1000, -60)}
+SLOTS = {"ally_1": (-2600, 1400, 950), "ally_2": (-2900, 0, 800), "ally_3": (-2600, -1400, 650)}
 GAP_GAIN = 0.12  # 1/s, closing speed per metre of gap
 BRAKING = 3.0  # m/s2, the closing speed can still be stopped with this
 MAX_FALL_BACK = 60.0  # m/s, how much slower than the target one that is too far ahead flies
 TURN_LAG = 2.0  # s, smoothing of the target's turn rate
 MAX_TURN = 0.2  # rad/s
 MAX_SLOT_SPEED = 60.0  # m/s, of a place around the turning target
-SEPARATION = 500.0  # m, closer than this the aircraft steer away from each other
+SEPARATION = 500.0  # m, desired minimum, not a guarantee
+BUFFER = SEPARATION + 450.0  # allow time for the autopilot to respond
 SEPARATION_GAIN = 0.3  # 1/s
 HEIGHT_GAIN = 0.5  # 1/s, turns the vertical part of it into a height
 MAX_LOOK = radians(50)  # the sensors see 60 degrees to each side of the nose
@@ -139,11 +140,13 @@ def keep_apart(own, others):
         apart = [a - b for a, b in zip(own, other)]
         distance = sqrt(sum(v * v for v in apart))
         flat = hypot(apart[0], apart[2])
-        if distance < SEPARATION and flat > 1:
-            push = SEPARATION_GAIN * (SEPARATION - distance)
-            push_by[0] += push * apart[0] / flat
-            push_by[1] += push if apart[1] > 0 else -push if apart[1] < 0 else 0.0
-            push_by[2] += push * apart[2] / flat
+        if distance < BUFFER and distance > 0:
+            push = SEPARATION_GAIN * (BUFFER - distance)
+            if flat > 1:
+                push_by[0] += push * apart[0] / flat
+                push_by[2] += push * apart[2] / flat
+            # Avoid reversing the climb command for tiny GPS fluctuations.
+            push_by[1] += min(push, 120.0) * clip(apart[1] / 30, -1, 1)
     return tuple(push_by)
 
 

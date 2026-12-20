@@ -496,6 +496,12 @@ class Missions:
 			cls.aircrafts_starts_on_carrier(main.players_allies[0:n // 2], main.aircraft_carrier_allies[0], hg.Vec3(10, 19.5, 40), 0, hg.Vec3(0, 0, -20), 2, 2)
 			cls.aircrafts_starts_on_carrier(main.players_allies[n // 2:n], main.aircraft_carrier_allies[0], hg.Vec3(-10, 19.5, 60), 0, hg.Vec3(0, 0, -20), 3, 2)
 
+		# Separate the first turns after leaving the deck. Air starts bypass
+		# the liftoff controller and keep their scenario positions.
+		if n == 3 and all(a.model_name == "Miuss" for a in main.players_allies):
+			for index, aircraft in enumerate(main.players_allies):
+				aircraft.get_device("IAControlDevice").IA_liftoff_delay = 2 + 6 * index
+
 		n = len(main.players_ennemies)
 		if n == 1:
 			cls.aircrafts_starts_on_carrier(main.players_ennemies, main.aircraft_carrier_ennemies[0], hg.Vec3(10, 19.5, 40), 0, hg.Vec3(0, 0, -20))
