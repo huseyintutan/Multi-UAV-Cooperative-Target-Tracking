@@ -9,6 +9,8 @@ STATE is {"position": [east, altitude, north], "heading": 0, "speed_kmh": 800}.
 Metres, degrees (0 = north, 90 = east) and km/h. A route step may leave out
 values that stay the same. Its time counts from the start in the air, or from
 the end of the climb after a carrier take-off.
+Optional "maneuver": {"mode": "weave" or "reactive", "seed": 42}.
+The single initial route step sets the centre of the maneuver profile.
 """
 import json
 from pathlib import Path
@@ -68,6 +70,13 @@ def check(data):
         for value, (low, high) in zip(ROUTE_VALUES, ((0, 360), (200, 8000), (300, 2000))):
             if value in step:
                 number(step[value], f"{what}: {value}", low, high)
+    if "maneuver" in data:
+        profile = data["maneuver"]
+        if (not isinstance(profile, dict) or set(profile) != {"mode", "seed"}
+                or profile["mode"] not in ("weave", "reactive") or type(profile["seed"]) is not int):
+            raise ValueError("maneuver needs a mode (weave or reactive) and an integer seed")
+        if len(route) != 1:
+            raise ValueError("maneuver needs exactly one initial route step")
     return data
 
 

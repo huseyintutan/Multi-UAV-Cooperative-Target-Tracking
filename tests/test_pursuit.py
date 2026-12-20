@@ -78,7 +78,9 @@ def test_aircraft_keep_apart():
 
 def test_flies_the_collision_course_when_it_is_too_far():
     """The target crosses to the east: the MIUS aims ahead of it, its place stays in the same direction."""
-    own, target = (0.0, 2000.0, -8000.0), (0.0, 2000.0, 0.0)
+    # Keep the slot 1300 m west of the aircraft as the formation changes.
+    own = (pursuit.SLOTS["ally_2"][0] + 1300, 2000.0, -8000.0)
+    target = (0.0, 2000.0, 0.0)
     heading, speed, _ = pursuit.Guidance().command("ally_2", 0, own, target, (200.0, 0.0, 0.0), max_speed=250)
     assert speed == pytest.approx(250)
     heading = radians(heading)
@@ -120,3 +122,10 @@ def test_data_link_forgets_old_messages():
     link.send("ally_2", 10.0, (4, 5, 6))
     assert link.others("ally_1", 10.1) == [(4, 5, 6)]
     assert link.others("ally_1", 20) == []
+
+
+def test_buffer_starts_before_minimum_distance_and_handles_vertical_alignment():
+    origin = (0, 0, 0)
+    assert pursuit.keep_apart(origin, [(700, 0, 0)])[0] < 0
+    assert pursuit.keep_apart(origin, [(0, -100, 0)])[1] > 0
+    assert pursuit.keep_apart(origin, [(0, 0, 1100)]) == origin

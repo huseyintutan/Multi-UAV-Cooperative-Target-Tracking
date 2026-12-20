@@ -6,6 +6,8 @@ simulation step in every run. Here each step is tied to simulation time instead.
 from math import radians
 from random import Random
 
+import evader
+
 
 def wait(seconds, timestep):
     for _ in range(round(seconds / timestep)):
@@ -109,4 +111,14 @@ def fly(main, scenario):
         aircraft.get_device("IAControlDevice").activate()
     if on_carrier:
         yield from take_off(target)
-    yield from fly_route(target, scenario["route"], main.timestep)
+    route = scenario["route"]
+    if "maneuver" in scenario:
+        def position(aircraft):
+            p = aircraft.parent_node.GetTransform().GetPos()
+            return p.x, p.y, p.z
+
+        def positions():
+            return position(target), [position(a) for a in main.players_allies]
+
+        route = evader.steps(route[0], scenario["maneuver"], positions)
+    yield from fly_route(target, route, main.timestep)

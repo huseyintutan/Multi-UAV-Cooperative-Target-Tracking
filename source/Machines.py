@@ -543,7 +543,9 @@ class Destroyable_Machine(AnimatedModel):
                 new_node.GetRigidBody().SetType(hg.RBT_Kinematic)
                 new_node.GetTransform().SetParent(parent)
                 new_node.RemoveObject()
-                self.scene.DestroyNode(nd)
+                # The instance view retains this handle until the instance is
+                # destroyed. Remove the helper mesh but keep its node valid.
+                nd.RemoveObject()
                 self.collision_nodes.append(new_node)
                 self.collision_boxes.append({"node": new_node, "size": hg.Vec3(size)})
                 self.scene_physics.NodeCreatePhysicsFromAssets(new_node)
@@ -2395,6 +2397,8 @@ class Carrier(Destroyable_Machine):
         while True:
             nm = name + '{:03d}'.format(i)
             nd = sv.GetNode(self.scene, nm)
+            if not nd.IsValid():
+                break
             node_name = nd.GetName()
             if node_name != nm:
                 break

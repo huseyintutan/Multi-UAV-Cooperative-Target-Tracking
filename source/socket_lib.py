@@ -38,12 +38,10 @@ def listener_socket(port_):
 	global sock, logger
 	if sock != 0:
 		sock.close()
-	# Create a socket (SOCK_STREAM means a TCP socket)
-	server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-	# sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-	server_socket.bind((HOST, port_))
-	server_socket.listen(1)
-	sock, address = server_socket.accept()
+	with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as server_socket:
+		server_socket.bind((HOST, port_))
+		server_socket.listen(1)
+		sock, address = server_socket.accept()
 	logger = "{} connected".format(address)
 
 
@@ -100,9 +98,19 @@ def send_message(message):
 	"""
 
 
+def _read_exact(size):
+	data = bytearray()
+	while len(data) < size:
+		part = sock.recv(size - len(data))
+		if not part:
+			return None
+		data.extend(part)
+	return bytes(data)
+
+
 def get_answer_header_with_id():
-	received = sock.recv(8)
-	if len(received) <= 0:
+	received = _read_exact(8)
+	if received is None:
 		return None
 	state = struct.unpack('hi', received)
 	return state[1]  # size of the waiting message
@@ -111,11 +119,8 @@ def get_answer_header_with_id():
 def get_answer_header():  # int with the length of the msg
 	global logger
 	try:
-		received = sock.recv(4)
-		while len(received) > 0 and len(received) < 4:
-			received += sock.recv(4 - len(received))
-
-		if len(received) <= 0:
+		received = _read_exact(4)
+		if received is None:
 			return None
 		size = int.from_bytes(received, "big")
 		return size  # size of the waiting message
@@ -134,12 +139,7 @@ def get_answer(with_id=False, max_size_before_flush=-1):
 		if size is None or (max_size_before_flush != -1 and size > max_size_before_flush):
 			return None
 
-		received = sock.recv(size)
-
-		while len(received) < size:
-			received += sock.recv(size - len(received))
-
-		return received
+		return _read_exact(size)
 	except Exception:
 		logger = "Error: Crash socket get answer\n {0}".format(sys.exc_info()[0])
 		return None

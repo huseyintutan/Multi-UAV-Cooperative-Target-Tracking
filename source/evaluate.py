@@ -117,17 +117,67 @@ def write(result, folder):
     plt.close(figure)
 
 
+def compare_models(packets, config, seeds, consider_bias=True):
+    """Pair CV and IMM by sensor seed and simulation time for each case."""
+    for case, use_range in CASES.items():
+        paired = {"cv": [], "imm": []}
+        for seed in range(seeds):
+            runs = {model: one_run(packets, config, seed, use_range, model=model,
+                                   consider_bias=consider_bias) for model in paired}
+            shared = set.intersection(*(set(times) for _, times in runs.values()))
+            if not shared:
+                continue
+            for model, (run, times) in runs.items():
+                keep = [t in shared for t in times]
+                paired[model].append({m: values[..., keep, :] for m, values in run.items()})
+        if not paired["cv"]:
+            continue
+        count = sum(len(run["central"]) for run in paired["cv"])
+        for model, runs in paired.items():
+            for method, row in summarise(runs).items():
+                yield [case, model, method, len(runs), count, *map(float, row.values())]
+
+
+def compare_recordings(options):
+    path = options.recording
+    files = sorted(path.glob("*.jsonl")) if path.is_dir() else [path]
+    folder = options.output or (path if path.is_dir() else path.with_suffix(""))
+    config = sensors.load_config(options.config)
+    rows = []
+    for file in files:
+        name = (replay.summary(file) or {}).get("scenario") or file.stem
+        results = list(compare_models(replay.load(file), config, options.seeds, not options.ignore_gps_bias))
+        if not results:
+            print(f"{file.name}: no common estimates")
+        for row in results:
+            rows.append([file.name, name, *row])
+            print(f"{file.name} {row[0]} {row[1]} {row[2]} RMSE {row[5]:.2f} m", flush=True)
+    if not rows:
+        raise SystemExit("No comparable recordings")
+    folder.mkdir(parents=True, exist_ok=True)
+    with (folder / "comparison.csv").open("w", newline="", encoding="utf-8") as file:
+        writer = csv.writer(file)
+        writer.writerow(["recording", "scenario", "case", "model", "method", "seeds", "samples",
+                         "position_rmse_m", "position_median_m", "velocity_rmse_ms", "nees_median"])
+        writer.writerows(rows)
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("recording", type=Path)
     parser.add_argument("output", type=Path, nargs="?")
     parser.add_argument("--seeds", type=int, default=20)
+    parser.add_argument("--compare", action="store_true", help="compare CV and IMM on one file or a folder")
     parser.add_argument("--config", type=Path, default=sensors.CONFIG)
     parser.add_argument("--model", choices=("imm", "cv"), default=ekf_module.DEFAULT_MODEL,
                         help="motion model of the filters")
     parser.add_argument("--ignore-gps-bias", action="store_true",
                         help="filters that take every GPS sample as independent, for comparison")
     options = parser.parse_args()
+    if options.seeds < 1:
+        parser.error("--seeds must be positive")
+    if options.compare:
+        return compare_recordings(options)
     packets = replay.load(options.recording)
     result = evaluate(packets, sensors.load_config(options.config), options.seeds, model=options.model,
                       consider_bias=not options.ignore_gps_bias)

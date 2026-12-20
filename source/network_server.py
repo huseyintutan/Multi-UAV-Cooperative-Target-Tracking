@@ -152,12 +152,14 @@ def server_update():
 			main.flag_client_connected = True
 			while flag_server_connected:
 				answ = socket_lib.get_answer()
-				answ.decode()
-				command = json.loads(answ)
+				command = "" if answ is None else json.loads(answ)
 				if command == "":
 					server_log += "Disconnected"
 					flag_server_connected = False
 					main.flag_client_connected = False
+					main.flag_client_update_mode = False
+					if main.flag_renderless:
+						main.set_renderless_mode(False)
 				else:
 					msg = "command:" + command["command"]
 					if flag_print_log:

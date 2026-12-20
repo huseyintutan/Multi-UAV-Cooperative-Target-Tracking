@@ -1,6 +1,6 @@
 # Proje Notları ve TODO
 
-Son güncelleme: 13 Aralık 2026.
+Son güncelleme: 20 Aralık 2026.
 
 ## 1. Projenin amacı
 
@@ -37,11 +37,16 @@ LIDAR ve derinlik kamerası gösterir. Örnek uçuştaki mesafelerde bu ikisi i�
 | Simülatör içi kod (`source/mius_ai.py`) | Sandbox'tan ayrıldı; simülatörde denendi |
 
 ### Sıradaki adımlar
-1. Paketleri kur: `py -3.12 -m pip install -r source/requirements.txt pytest`.
-2. `source/aircraft.json` içindeki tahmini uçak verilerini kaynaklı değerlerle değiştir (tezde kullanmadan önce).
-3. Canlı pencerede `python start.py` ve `--follow --passive` (yalnız `--follow` denendi; diğerleri penceresiz uçtu).
-4. Sonra: harfang 3.2.7, uçuş GIF'i, `.git` küçültme; hareket ve takip fikirleri, kaçan ve takip eden uçak
-   davranışları (4. bölüm sonu). `air_weave` senaryosu sabit bir zikzak; sıradaki iş MIUS'lara tepki veren hedef.
+1. Boş kütle, atalet ve aerodinamik tablolar için uçak tipine özgü deney verisi gerekiyor. [Kaynaklar ve varsayımlar](docs/aircraft_sources.md).
+2. Yeni formasyonu farklı rota tohumları ve hava koşullarında değerlendir. Manevralarda ortak görüş süresi azaldı.
+
+### 20 Aralık kontrolleri
+- [x] Üç uçuşta beş sensör tohumu ile CV ve IMM karşılaştırıldı. [Sonuçlar ve mesafeler](docs/profile_results.md).
+- [x] Kalkış kütlesi, yük, atalet ve aerodinamik tablolar için fiziksel tutarlılık denetimi eklendi.
+- [x] İniş takımı animasyonları için eksik sahne izleri eklendi. Çarpışma kutularının eski düğüm referansları düzeltildi.
+- [x] Windows x64 Python 3.12 için yerel Harfang paketi `tools/windows_setup.py` ile hazırlanıyor. `pip check` geçti.
+- [x] Ağ istemcisinin bağlantısı kapanınca sunucu kısmi paket beklemeyi bırakıyor. Başlatıcı alt süreçlerin kapanmasını bekliyor.
+- [x] Üç MIUS'lu gemi kalkışında ilk dönüşler birbirine çok yakındı. Kalkış komutları artık 2, 8 ve 14 saniye gecikmeli.
 
 ## 2. Sistem nasıl işliyor
 
@@ -135,16 +140,16 @@ Tasarım `docs/tasarim_onerisi.md` dosyasında. Sırayla yapılacak; 1-3 sistemi
 ### 5. Takip
 - [x] `update_IA_fight` `--follow` ile hedefin gerçek konumu yerine tahmini kullanıyor. Kullanılabilir tahmin yokken (1σ > 500 m veya hiç yok) gerçek konuma döner.
 - [x] 6, 7 ve 8 numara bağımlılığı kaldırıldı, formasyondaki yer uçak adından geliyor (`source/pursuit.py`).
-- [ ] **Simülatörde dene:** `python start.py`, `python start.py --follow`, `python start.py --follow --passive`.
-  Penceresiz uçuşta üçü de çalıştı; canlı pencerede yalnız `--follow` denendi.
-- [ ] `--follow` ile uçuşta MIUS'ların ne kadar süre gerçek konuma döndüğüne bak. Kayıttan sonra
-  `python plot_flight.py <kayıt>` bunu her MIUS için yazdırıyor (`guidance` alanı).
+- [x] Canlı pencerede varsayılan ve `--follow --passive` uçuşları `--no-browser` ile denendi.
+  `--follow` daha önce denenmişti. İlk pasif denemede kalkış başarısız oldu.
+  Ağ istemcisinin fizik adımı sabitlenince tekrarında TF-X 600 m'ye ulaştı.
+- [x] `air_turns` kayıtlarında her MIUS 119,90 s içinde lazerli 1,65 s, pasif 2,35 s gerçek konumu kullandı.
 - [x] `--follow` ile MIUS kendi konumu için de GPS ölçümünü kullanıyor (`pursuit.own_position`).
 
 ## 4. Yapılacaklar: yazılım ve depo
 
 - [ ] `.git` klasörü 684 MB. Derlenmiş dosyalar takipten çıktı ama geçmişte duruyor. Küçültmek geçmişi yeniden yazmayı gerektirir, önce yedek al.
-- [ ] README'ye kısa bir uçuş GIF'i ekle.
+- [x] README'ye `air_reactive` telemetrisinden oluşturulan uçuş GIF'i eklendi.
 - [x] Yeni akış diyagramı README'de (Mermaid). Eski diyagramların açıklaması `docs/eski_diyagramlar/README.md`.
 - [x] Eski diyagram dosyaları `docs/eski_diyagramlar/` altına taşındı; `diagrammm.png` ile aynı olan `web diagram` silindi.
 - [x] Linux'ta simülatörsüz kısım denendi: testlerin hepsi Python 3.13 ile geçiyor.
@@ -152,7 +157,7 @@ Tasarım `docs/tasarim_onerisi.md` dosyasında. Sırayla yapılacak; 1-3 sistemi
   derleme ya da harfang sürümlerindeki SDK arşivi gerekir.
 - [x] `harfang` 3.2.7 değerlendirildi: 3.2.6'da `CaptureTexture` imzası değişti (projede kullanılmıyor) ve
   `GetPixelRGBA` düzeltildi (`tools.py` arazi yüksekliğini bununla okuyor); 3.2.7 yalnız alan derinliği efekti ekliyor.
-- [ ] 3.2.7'ye geçmek için `requirements.txt`'te sürümü değiştirip simülatörde dene; arazi yüksekliği değişebilir.
+- [x] Harfang 3.2.7 kuruldu. Penceresiz kalkış, tepkili uçuş, 6-DOF ve canlı uçuş denendi. Arazi yüksekliği ayrıca karşılaştırılmadı.
 
 ### Geliştirme fikirleri
 Öncelik sırasıyla:
@@ -191,22 +196,19 @@ Her grup kendi içinde öncelik sırasında. Çoğu, simülatörden kayıt alın
   MIUS'ları geometriyi iyileştirecek şekilde yay (ör. GDOP veya Fisher bilgisini en iyileyen açılar).
 - [x] Hedef kaybolunca 20 s son tahmin izleniyor, gerçek konuma ancak ondan sonra dönülüyor. Ayrı arama düzeni yok.
 - [ ] Sensör yönetimi: hangi MIUS'un lazer kullanacağına geometri ve belirsizliğe göre karar ver.
-- [x] MIUS'lar arasında ve hedefe karşı mesafe koruma (500 m altında uzaklaşma), 60 m irtifa ayrımı.
+- [x] MIUS'lar 950 m içinde uzaklaşmaya başlıyor. Komşu formasyon noktaları arasında 150 m irtifa farkı var.
 - [x] Kapalı döngü ölçütleri (`source/pursuit_report.py`): görüş süresi, uzaklıklar, tahmin hatası.
 
 ### Kaçan ve takip eden uçak: ayrı davranışlar
-Şu an iki taraf da edilgen: TF-X yalnız senaryodaki sabit rotayı (`route`) ya da `client_sample.py`'deki
-tek yönü uçuyor, MIUS'ların hepsi aynı kuralla formasyon tutuyor. Gerçekçi bir deneme için ikisi ayrı düşünülmeli.
+TF-X sabit rota veya manevra profili kullanıyor. MIUS'ların hepsi aynı kuralla formasyon tutuyor.
 
 **Kaçan uçak (TF-X)**
-- [ ] Dümdüz gitmesin: rastgele zamanlarda ve açılarda dönüş, zikzak (weave), hız ve irtifa değişimi.
-  Senaryoya bir "manevra profili" alanı ekle; rastgelelik tohumla tekrarlanabilir olsun.
-- [ ] Tepkili kaçış: bir MIUS yaklaşınca sert dönüş (break turn), takipçilere dik uçma (beam), alçalma.
-  Bunun için TF-X'in de MIUS'ların konumunu bilmesi gerekir; ayrı bir `evader.py` modülü.
+- [x] `air_random` ile tohumlu zikzak, hız ve irtifa değişimi.
+- [x] `air_reactive` ve `evader.py` ile 10–18 saniyede bir en yakın MIUS'un gerçek konumuna göre dik dönüş ve alçalma komutu.
 - [ ] Sensörden kaçma: MIUS'ların görüş alanından ve lazer menzilinden çıkmaya çalışma.
 - [x] Uçuş zarfı sınırları (`--six-dof`): yük faktörü, hücum açısı, Mach, motor gücü.
-- [ ] Zorluk seviyeleri (düz, manevralı, tepkili); `evaluate.py` sonuçları her seviye için ayrı raporlansın.
-- [ ] IMM'in asıl sınavı bu: manevralı hedefte sabit hız ve IMM karşılaştırması simülatör kayıtlarıyla.
+- [x] Düz, manevralı ve tepkili senaryolar için `evaluate.py <klasör> --compare` ile ayrı rapor.
+- [x] CV ve IMM, üç simülatör kaydında ortak zamanlarda karşılaştırıldı (beş sensör tohumu).
 
 **Takip eden uçaklar (MIUS)**
 - [ ] Roller: biri öncü (lazer, yakın takip), ikisi kanat (açıyla ölçüm, geometri için yanlara açılır).
@@ -234,7 +236,7 @@ tek yönü uçuyor, MIUS'ların hepsi aynı kuralla formasyon tutuyor. Gerçekç
 - [x] Panelde 3B görünüm: döndürme, yakınlaştırma, yerdeki gölge ve irtifa çizgileri
 - [x] TF-X'in havada açık kalan iniş takımı düzeltildi (`flight.stop_gear_animations`)
 - [x] 6 serbestlik dereceli uçuş modeli, rüzgâr ve türbülans, Monte Carlo (`--six-dof`, `--weather`, `--runs`)
-- [x] 105 otomatik test
+- [x] Python 3.12 ile yerel `.venv` ortamı kuruldu. 131 test için `.venv\Scripts\python.exe -m pytest tests -q`.
 - [x] Lisans GPL v3 olarak düzeltildi (sandbox bu lisansla dağıtılıyor)
 
 ## 6. Komutlar
